@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Reseller from '@/models/Reseller';
+import { sanitizeFbc, buildValidFbcFromUrl } from '@/lib/facebook-capi';
 
 async function hashData(data: string): Promise<string> {
     if (!data) return '';
@@ -48,7 +49,9 @@ export async function POST(request: NextRequest, { params }: Params) {
         const eventId = body.eventId || crypto.randomUUID();
 
         const fbp = request.cookies.get('_fbp')?.value;
-        const fbc = request.cookies.get('_fbc')?.value;
+        const fbc =
+            sanitizeFbc(request.cookies.get('_fbc')?.value) ||
+            buildValidFbcFromUrl(eventUrl);
 
         const hashedEmail = userData.em ? await hashData(userData.em) : undefined;
         let phone = userData.ph ? userData.ph.replace(/\D/g, '') : '';
@@ -64,8 +67,8 @@ export async function POST(request: NextRequest, { params }: Params) {
         const fbUserData: any = {
             client_ip_address: ipAddress,
             client_user_agent: userAgent,
-            fbp,
-            fbc,
+            ...(fbp && { fbp }),
+            ...(fbc && { fbc }),
             ...(hashedEmail && { em: [hashedEmail] }),
             ...(hashedPhone && { ph: [hashedPhone] }),
             ...(hashedFirstName && { fn: [hashedFirstName] }),

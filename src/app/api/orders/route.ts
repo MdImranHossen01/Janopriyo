@@ -16,6 +16,7 @@ import mongoose from 'mongoose';
 import crypto from 'crypto';
 
 import { CACHE_TAGS } from '@/lib/data-fetching';
+import { sanitizeFbc, buildValidFbcFromUrl } from '@/lib/facebook-capi';
 
 class StockError extends Error {
   constructor(message: string) {
@@ -64,6 +65,7 @@ const orderSchema = z.object({
   internalNote: z.string().nullish(),
   notes: z.string().nullish(),
   systemNote: z.string().nullish(),
+  eventSourceUrl: z.string().nullish(),
   manualPaymentDetails: z.object({
     methodName: z.string().optional(),
     senderNumber: z.string().optional(),
@@ -550,6 +552,27 @@ export async function POST(req: NextRequest) {
           resellerCommission: orderResellerCommission,
           systemFee: orderSystemFee,
           salesProfit: orderSalesProfit,
+          metaTracking: {
+            fbp: req.cookies.get('_fbp')?.value || undefined,
+            fbc:
+              sanitizeFbc(req.cookies.get('_fbc')?.value) ||
+              buildValidFbcFromUrl(
+                (typeof (validation.data as any).eventSourceUrl === 'string' && (validation.data as any).eventSourceUrl.trim()) ||
+                req.headers.get('referer') ||
+                ''
+              ) ||
+              undefined,
+            clientIp:
+              req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+              req.headers.get('x-real-ip') ||
+              undefined,
+            clientUserAgent: req.headers.get('user-agent') || undefined,
+            eventSourceUrl:
+              (typeof (validation.data as any).eventSourceUrl === 'string' && (validation.data as any).eventSourceUrl.trim()) ||
+              req.headers.get('referer') ||
+              undefined,
+            purchaseEventSent: false,
+          },
         },
       ],
       { session }

@@ -623,9 +623,75 @@ export async function PATCH(
       }
     }
 
+    let purchaseCapiSent = false;
+    let purchaseCapiAlreadySent = false;
+    let purchaseCapiError: string | undefined;
+
+    const isFulfillmentSupplyOrder = Boolean(order.shortId?.includes('-F'));
+    if (status === 'Confirmed' && !isFulfillmentSupplyOrder) {
+      const motherDoc = order.motherOrderId
+        ? await Order.findById(order.motherOrderId).lean() as any
+        : null;
+      const alreadySent = Boolean(
+        order.metaTracking?.purchaseEventSent || motherDoc?.metaTracking?.purchaseEventSent
+      );
+
+      if (alreadySent) {
+        purchaseCapiAlreadySent = true;
+      } else {
+        try {
+          const { sendOrderPurchaseCapiEvent, sendResellerOrderPurchaseCapiEvent } = await import('@/lib/facebook-capi');
+          const isMotherShopOrigin =
+            Boolean(motherDoc) &&
+            motherDoc.orderSource === 'mother' &&
+            !motherDoc.storefrontResellerId;
+
+          let capiResult;
+          if (isMotherShopOrigin) {
+            // Order originated on Mother Shop (reseller is only the product supplier) -> fire Mother Shop CAPI
+            capiResult = await sendOrderPurchaseCapiEvent(motherDoc);
+          } else {
+            // Order originated on this reseller's own storefront -> fire this reseller's CAPI
+            const orderForCapi = order.toObject ? order.toObject() : order;
+            if (!orderForCapi.metaTracking?.fbp && motherDoc?.metaTracking) {
+              orderForCapi.metaTracking = motherDoc.metaTracking;
+            }
+            capiResult = await sendResellerOrderPurchaseCapiEvent(orderForCapi);
+          }
+
+          if (capiResult.sent) {
+            purchaseCapiSent = true;
+            const sentAt = new Date();
+            await ResellerOrder.findByIdAndUpdate(order._id, {
+              $set: {
+                'metaTracking.purchaseEventSent': true,
+                'metaTracking.purchaseEventSentAt': sentAt,
+              },
+            });
+            if (order.motherOrderId) {
+              await Order.findByIdAndUpdate(order.motherOrderId, {
+                $set: {
+                  'metaTracking.purchaseEventSent': true,
+                  'metaTracking.purchaseEventSentAt': sentAt,
+                },
+              });
+            }
+          } else {
+            purchaseCapiError = capiResult.reason || capiResult.error;
+          }
+        } catch (capiErr: any) {
+          console.error('[Reseller Order Confirmed FB CAPI Error]', capiErr);
+          purchaseCapiError = capiErr?.message || 'Facebook CAPI error';
+        }
+      }
+    }
+
     return NextResponse.json({
       message: 'Order updated successfully',
-      order
+      order,
+      purchaseCapiSent,
+      purchaseCapiAlreadySent,
+      ...(purchaseCapiError && { purchaseCapiError }),
     });
   } catch (error: any) {
     console.error('Error updating reseller order:', error);

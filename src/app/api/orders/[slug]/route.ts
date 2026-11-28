@@ -615,7 +615,58 @@ export async function PATCH(
         }
       }
 
-      return NextResponse.json(updatedOrder);
+      let purchaseCapiSent = false;
+      let purchaseCapiAlreadySent = false;
+      let purchaseCapiError: string | undefined;
+
+      if (updatedOrder && updateData.status === 'Confirmed') {
+        if (order.metaTracking?.purchaseEventSent) {
+          purchaseCapiAlreadySent = true;
+        } else {
+          try {
+            const { sendOrderPurchaseCapiEvent } = await import('@/lib/facebook-capi');
+            const capiResult = await sendOrderPurchaseCapiEvent(updatedOrder);
+            if (capiResult.sent) {
+              purchaseCapiSent = true;
+              const sentAt = new Date();
+              await Order.findByIdAndUpdate(updatedOrder._id, {
+                $set: {
+                  'metaTracking.purchaseEventSent': true,
+                  'metaTracking.purchaseEventSentAt': sentAt,
+                },
+              });
+              await ResellerOrder.updateMany(
+                { motherOrderId: updatedOrder._id },
+                {
+                  $set: {
+                    'metaTracking.purchaseEventSent': true,
+                    'metaTracking.purchaseEventSentAt': sentAt,
+                  },
+                }
+              );
+            } else {
+              purchaseCapiError = capiResult.reason || capiResult.error;
+            }
+          } catch (capiErr: any) {
+            console.error('[Order Confirmed FB CAPI Error]', capiErr);
+            purchaseCapiError = capiErr?.message || 'Facebook CAPI error';
+          }
+        }
+      }
+
+      const responseOrder = updatedOrder?.toObject ? updatedOrder.toObject() : updatedOrder;
+      return NextResponse.json({
+        ...responseOrder,
+        ...(purchaseCapiSent && {
+          metaTracking: {
+            ...(responseOrder?.metaTracking || {}),
+            purchaseEventSent: true,
+          },
+        }),
+        purchaseCapiSent,
+        purchaseCapiAlreadySent,
+        ...(purchaseCapiError && { purchaseCapiError }),
+      });
 
     } catch (error) {
       await dbSession.abortTransaction();

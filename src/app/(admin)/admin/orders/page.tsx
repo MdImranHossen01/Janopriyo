@@ -361,7 +361,16 @@ function OrdersContent() {
       });
 
       if (res.ok) {
-        toast.success(`Order updated successfully`);
+        const data = await res.json();
+        if (data.purchaseCapiSent) {
+          toast.success('Order Confirmed & Facebook Purchase event sent!');
+        } else if (data.purchaseCapiAlreadySent) {
+          toast.success('Order Confirmed (FB Purchase already sent)');
+        } else if (status === 'Confirmed' && data.purchaseCapiError) {
+          toast.warning(`Order Confirmed, but FB Purchase failed: ${data.purchaseCapiError}`);
+        } else {
+          toast.success(`Order updated successfully`);
+        }
         fetchOrders();
       } else {
         toast.error('Failed to update order');

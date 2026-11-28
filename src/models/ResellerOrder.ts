@@ -70,6 +70,15 @@ export interface IResellerOrder extends Document {
   shortId?: string;
   courierReturnLossDeducted?: boolean;
   courierReturnLossAmount?: number;
+  metaTracking?: {
+    fbp?: string;
+    fbc?: string;
+    clientIp?: string;
+    clientUserAgent?: string;
+    eventSourceUrl?: string;
+    purchaseEventSent?: boolean;
+    purchaseEventSentAt?: Date;
+  };
   deletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -144,6 +153,15 @@ const ResellerOrderSchema: Schema<IResellerOrder> = new Schema(
     shortId: { type: String, unique: true, sparse: true, index: true },
     courierReturnLossDeducted: { type: Boolean, default: false },
     courierReturnLossAmount: { type: Number, default: 0 },
+    metaTracking: {
+      fbp: { type: String },
+      fbc: { type: String },
+      clientIp: { type: String },
+      clientUserAgent: { type: String },
+      eventSourceUrl: { type: String },
+      purchaseEventSent: { type: Boolean, default: false },
+      purchaseEventSentAt: { type: Date },
+    },
     deletedAt: { type: Date, default: null, index: true },
   },
   { timestamps: true }

@@ -524,6 +524,7 @@ export default function OrderForm({
         paymentMethod: values.paymentMethod,
         deliveryCharge: deliveryCharge,
         couponCode: appliedCoupon || undefined,
+        eventSourceUrl: typeof window !== 'undefined' ? window.location.href : undefined,
         manualPaymentDetails: values.paymentMethod === 'Manual' ? {
           methodName: selectedMethod?.id,
           senderNumber: manualDetails.senderNumber,
@@ -555,6 +556,7 @@ export default function OrderForm({
         deliveryArea: values.deliveryArea,
         deliveryCharge: deliveryCharge,
         couponCode: appliedCoupon || undefined,
+        eventSourceUrl: typeof window !== 'undefined' ? window.location.href : undefined,
         manualPaymentDetails: values.paymentMethod === 'Manual' ? {
           methodName: selectedMethod?.id,
           senderNumber: manualDetails.senderNumber,
@@ -602,12 +604,12 @@ export default function OrderForm({
           }
 
           if (resellerSubdomain) {
-            import('@/lib/reseller-pixel').then(({ resellerFbEvent, resellerTtEvent }) => {
-              resellerFbEvent(resellerSubdomain, 'Purchase', purchaseEventData, purchaseUserData, order._id);
+            // Facebook Purchase event is fired server-side via Meta CAPI only when the order is confirmed
+            import('@/lib/reseller-pixel').then(({ resellerTtEvent }) => {
               resellerTtEvent(resellerSubdomain, 'Purchase', purchaseEventData, purchaseUserData, order._id);
             }).catch(() => {});
           } else {
-            fbEvent('Purchase', purchaseEventData, purchaseUserData, order._id);
+            // Facebook Purchase event for Mother Shop is fired server-side via Meta CAPI only when admin confirms the order
             ttEvent('Purchase', purchaseEventData, purchaseUserData, order._id);
           }
         } catch (trackingError) {

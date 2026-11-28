@@ -76,6 +76,15 @@ export interface IOrder extends Document {
   commissionStatus?: 'pending' | 'cleared' | 'cancelled';
   courierReturnLossDeducted?: boolean;
   courierReturnLossAmount?: number;
+  metaTracking?: {
+    fbp?: string;
+    fbc?: string;
+    clientIp?: string;
+    clientUserAgent?: string;
+    eventSourceUrl?: string;
+    purchaseEventSent?: boolean;
+    purchaseEventSentAt?: Date;
+  };
   createdAt: Date;
   updatedAt: Date;
   deletedAt?: Date | null;
@@ -162,6 +171,15 @@ const OrderSchema: Schema<IOrder> = new Schema(
     commissionStatus: { type: String, enum: ['pending', 'cleared', 'cancelled'], default: undefined },
     courierReturnLossDeducted: { type: Boolean, default: false },
     courierReturnLossAmount: { type: Number, default: 0 },
+    metaTracking: {
+      fbp: { type: String },
+      fbc: { type: String },
+      clientIp: { type: String },
+      clientUserAgent: { type: String },
+      eventSourceUrl: { type: String },
+      purchaseEventSent: { type: Boolean, default: false },
+      purchaseEventSentAt: { type: Date },
+    },
     deletedAt: { type: Date, default: null, index: true },
   },
   { timestamps: true }

@@ -420,6 +420,7 @@ function CheckoutContent() {
         useWallet: useWallet,
         couponCode: appliedCoupon || undefined,
         internalNote: values.notes || undefined,
+        eventSourceUrl: typeof window !== 'undefined' ? window.location.href : undefined,
         manualPaymentDetails: values.paymentMethod === 'Manual' ? {
           methodName: selectedMethod?.id,
           senderNumber: manualDetails.senderNumber,
@@ -469,7 +470,7 @@ function CheckoutContent() {
             purchaseUserData.st = 'Dhaka';
           }
 
-          fbEvent('Purchase', purchaseEventData, purchaseUserData, order._id);
+          // Facebook Purchase event is fired server-side via Meta CAPI only when admin confirms the order
           ttEvent('Purchase', purchaseEventData, purchaseUserData, order._id);
         } catch (trackingError) {
           console.error('Tracking error:', trackingError);

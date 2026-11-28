@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import GlobalSettings from '@/models/GlobalSettings';
 import { headers } from 'next/headers';
+import { sanitizeFbc, buildValidFbcFromUrl } from '@/lib/facebook-capi';
 
 async function hashData(data: string): Promise<string> {
     if (!data) return '';
@@ -48,7 +49,9 @@ export async function POST(request: NextRequest) {
 
         // Get browser identifiers for best match quality
         const fbp = request.cookies.get('_fbp')?.value;
-        const fbc = request.cookies.get('_fbc')?.value;
+        const fbc =
+            sanitizeFbc(request.cookies.get('_fbc')?.value) ||
+            buildValidFbcFromUrl(eventUrl);
 
         // --- Hashing & Normalization ---
         const hashedEmail = userData.em ? await hashData(userData.em) : undefined;
@@ -74,8 +77,8 @@ export async function POST(request: NextRequest) {
         const fbUserData: any = {
             client_ip_address: ipAddress,
             client_user_agent: userAgent,
-            fbp,
-            fbc,
+            ...(fbp && { fbp }),
+            ...(fbc && { fbc }),
             ...(hashedEmail && { em: [hashedEmail] }),
             ...(hashedPhone && { ph: [hashedPhone] }),
             ...(hashedFirstName && { fn: [hashedFirstName] }),

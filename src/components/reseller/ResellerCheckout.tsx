@@ -538,6 +538,7 @@ export function ResellerCheckout({ subdomain, storeInfo, resellerId }: Props) {
             transactionId: manualDetails.transactionId,
           } : undefined,
           notes: values.notes,
+          eventSourceUrl: typeof window !== 'undefined' ? window.location.href : undefined,
         }),
       });
 
@@ -575,10 +576,8 @@ export function ResellerCheckout({ subdomain, storeInfo, resellerId }: Props) {
           purchaseUserData.st = 'Dhaka';
         }
 
-        // Fire Purchase — same pattern as mother shop's onSubmit tracking:
-        //   resellerFbEvent handles CAPI + browser pixel internally
+        // Facebook Purchase event is fired server-side via Meta CAPI only when the order is confirmed
         try {
-          resellerFbEvent(subdomain, 'Purchase', purchaseEventData, purchaseUserData, orderShortId, storeInfo.metaPixelId);
           resellerTtEvent(subdomain, 'Purchase', purchaseEventData, purchaseUserData, orderShortId);
         } catch (trackingErr) {
           console.error('[Reseller Tracking Error]', trackingErr);

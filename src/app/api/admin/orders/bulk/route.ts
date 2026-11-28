@@ -185,9 +185,47 @@ export async function PATCH(req: NextRequest) {
         }
       }
 
+      let purchaseCapiSentCount = 0;
+      if (status === 'Confirmed') {
+        try {
+          const { sendOrderPurchaseCapiEvent } = await import('@/lib/facebook-capi');
+          const ResellerOrderModel = (await import('@/models/ResellerOrder')).default;
+          const confirmedOrders = await Order.find({
+            _id: { $in: ids },
+            'metaTracking.purchaseEventSent': { $ne: true },
+          }).lean();
+
+          for (const ord of confirmedOrders) {
+            const capiResult = await sendOrderPurchaseCapiEvent(ord);
+            if (capiResult.sent) {
+              purchaseCapiSentCount++;
+              const sentAt = new Date();
+              await Order.findByIdAndUpdate(ord._id, {
+                $set: {
+                  'metaTracking.purchaseEventSent': true,
+                  'metaTracking.purchaseEventSentAt': sentAt,
+                },
+              });
+              await ResellerOrderModel.updateMany(
+                { motherOrderId: ord._id },
+                {
+                  $set: {
+                    'metaTracking.purchaseEventSent': true,
+                    'metaTracking.purchaseEventSentAt': sentAt,
+                  },
+                }
+              );
+            }
+          }
+        } catch (bulkCapiErr) {
+          console.error('[Bulk Confirm FB CAPI Error]', bulkCapiErr);
+        }
+      }
+
       return NextResponse.json({
         message: `${modifiedCount} orders updated successfully`,
-        count: modifiedCount
+        count: modifiedCount,
+        purchaseCapiSentCount,
       });
     } catch (error) {
       await dbSession.abortTransaction();

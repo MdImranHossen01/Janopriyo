@@ -7,6 +7,7 @@ import ResellerCoupon from '@/models/ResellerCoupon';
 import ResellerWalletTransaction from '@/models/ResellerWalletTransaction';
 import Order from '@/models/Order';
 import WalletTransaction from '@/models/WalletTransaction';
+import { sanitizeFbc, buildValidFbcFromUrl } from '@/lib/facebook-capi';
 
 function generateShortId() {
   return 'RS' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
@@ -31,7 +32,26 @@ export async function POST(
     }
 
     const body = await request.json();
-    const { customer, items, paymentMethod, notes, deliveryArea, couponCode, useWallet, manualPaymentDetails } = body;
+    const { customer, items, paymentMethod, notes, deliveryArea, couponCode, useWallet, manualPaymentDetails, eventSourceUrl } = body;
+
+    const resolvedEventSourceUrl =
+      (typeof eventSourceUrl === 'string' && eventSourceUrl.trim()) ||
+      request.headers.get('referer') ||
+      '';
+    const storefrontMetaTracking = {
+      fbp: request.cookies.get('_fbp')?.value || undefined,
+      fbc:
+        sanitizeFbc(request.cookies.get('_fbc')?.value) ||
+        buildValidFbcFromUrl(resolvedEventSourceUrl) ||
+        undefined,
+      clientIp:
+        request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+        request.headers.get('x-real-ip') ||
+        undefined,
+      clientUserAgent: request.headers.get('user-agent') || undefined,
+      eventSourceUrl: resolvedEventSourceUrl || undefined,
+      purchaseEventSent: false,
+    };
 
     if (!customer?.name || !customer?.phone || !customer?.address?.street) {
       return NextResponse.json({ error: 'Customer details incomplete' }, { status: 400 });
@@ -457,6 +477,7 @@ export async function POST(
           : (isFreeDelivery
             ? `Reseller Order (${reseller.storeName}) - Free Delivery Subsidized (৳${standardDeliveryCharge})`
             : `Reseller Order (${reseller.storeName})`),
+        metaTracking: storefrontMetaTracking,
       }], { session: sessionConn })) as any[];
 
       // 5. Create Reseller Order
@@ -490,6 +511,7 @@ export async function POST(
             ? `Storefront Order (${reseller.storeName}) - Free Delivery Subsidized (৳${standardDeliveryCharge})`
             : `Storefront Order (${reseller.storeName})`),
         shortId,
+        metaTracking: storefrontMetaTracking,
       }], { session: sessionConn })) as any[];
 
       // Link wallet transaction if any
