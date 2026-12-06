@@ -438,43 +438,7 @@ function CheckoutContent() {
         const order = await response.json();
         submissionSucceededRef.current = true;
 
-        // Track Purchase event immediately on API success
-        try {
-          const safeItems = Array.isArray(order.items) ? order.items : items;
-          const fullName = values.fullName || '';
-          const nameParts = fullName.trim().split(/\s+/);
-
-          const purchaseEventData = {
-            value: order.totalAmount ?? totalAmount,
-            currency: 'BDT',
-            content_ids: safeItems.map((i: any) => i.product?._id || i.product || i.productId),
-            content_type: 'product',
-            num_items: safeItems.length,
-            contents: safeItems.map((i: any) => ({
-              id: i.product?._id || i.product || i.productId,
-              quantity: i.quantity,
-              item_price: i.price,
-            })),
-          };
-
-          const purchaseUserData: any = {
-            em: profile?.email || '',
-            ph: values.phone,
-            fn: nameParts[0] || '',
-            ln: nameParts.slice(1).join(' ') || '',
-            country: 'bd',
-          };
-
-          if (values.deliveryArea === 'inside') {
-            purchaseUserData.ct = 'Dhaka';
-            purchaseUserData.st = 'Dhaka';
-          }
-
-          // Facebook Purchase event is fired server-side via Meta CAPI only when admin confirms the order
-          ttEvent('Purchase', purchaseEventData, purchaseUserData, order._id);
-        } catch (trackingError) {
-          console.error('Tracking error:', trackingError);
-        }
+        // Purchase event is fired server-side via Meta CAPI only when admin confirms the order
 
         if (values.paymentMethod === 'Online') {
           // Initialize SSLCommerz Payment

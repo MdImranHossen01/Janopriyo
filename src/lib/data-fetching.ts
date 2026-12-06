@@ -385,7 +385,47 @@ export const getCachedFAQs = () => {
 // --- SETTINGS ---
 
 /**
- * Fetches global settings for the storefront.
+ * Strips all private/secret credentials before exposing settings to public storefront HTML.
+ */
+export const sanitizePublicSettings = (settings: any) => {
+  if (!settings) return settings;
+  const safe = { ...settings };
+  delete safe.aiConfig;
+  delete safe.facebookAccessToken;
+  delete safe.facebookTestEventCode;
+  delete safe.tiktokAccessToken;
+  delete safe.tiktokTestEventCode;
+  delete safe.courierConfig;
+  delete safe.superAdminNote;
+
+  if (safe.paymentConfig) {
+    safe.paymentConfig = {
+      activeMethod: safe.paymentConfig.activeMethod,
+      activeMethods: safe.paymentConfig.activeMethods,
+      cashOnDelivery: safe.paymentConfig.cashOnDelivery,
+      ...(safe.paymentConfig.sslcommerz
+        ? {
+            sslcommerz: {
+              active: safe.paymentConfig.sslcommerz.active,
+              isSandbox: safe.paymentConfig.sslcommerz.isSandbox,
+            },
+          }
+        : {}),
+      ...(safe.paymentConfig.stripe
+        ? {
+            stripe: {
+              active: safe.paymentConfig.stripe.active,
+              publishableKey: safe.paymentConfig.stripe.publishableKey || '',
+            },
+          }
+        : {}),
+    };
+  }
+  return safe;
+};
+
+/**
+ * Fetches global settings for the storefront (sanitized — never leaks private API keys).
  */
 export const getCachedSettings = () => {
   return unstable_cache(
@@ -395,7 +435,7 @@ export const getCachedSettings = () => {
       // Find the latest available settings record
       const settings = await GlobalSettings.findOne().sort({ updatedAt: -1 }).lean();
 
-      return serialize(settings);
+      return sanitizePublicSettings(serialize(settings));
     },
     ['global-settings'],
     { tags: [CACHE_TAGS.settings], revalidate: 31536000 }

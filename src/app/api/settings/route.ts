@@ -4,6 +4,7 @@ import connectToDatabase from '@/lib/db';
 import GlobalSettings from '@/models/GlobalSettings';
 import { auth } from '@/auth';
 import { purgeCloudflareCache } from '@/lib/cloudflareCache';
+import { sanitizePublicSettings } from '@/lib/data-fetching';
 
 // Helper to return settings without masking sensitive data or fallback to environment variables
 const getMaskedSettings = (raw: any, masked: any) => ({
@@ -100,8 +101,16 @@ export async function GET() {
 
     const rawSettings = settings.toObject({ getters: false });
     const maskedSettings = settings.toObject({ getters: true });
+    const fullSettings = getMaskedSettings(rawSettings, maskedSettings);
 
-    return NextResponse.json(getMaskedSettings(rawSettings, maskedSettings));
+    const session = await auth();
+    const isAdmin = ['admin', 'super_admin'].includes((session?.user as any)?.role);
+
+    if (!isAdmin) {
+      return NextResponse.json(sanitizePublicSettings(fullSettings));
+    }
+
+    return NextResponse.json(fullSettings);
   } catch (error) {
     console.error('Error fetching settings:', error);
     return NextResponse.json({ message: 'Internal Server Error' }, { status: 500 });

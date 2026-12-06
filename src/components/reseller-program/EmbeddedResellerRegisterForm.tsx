@@ -437,43 +437,7 @@ export function EmbeddedResellerRegisterForm({
       const data = await res.json();
 
       if (res.ok) {
-        // Fire Purchase Event immediately on successful submission (just like Checkout page)
-        try {
-          const fullName = values.name?.trim() || session?.user?.name || values.storeName.trim();
-          const nameParts = fullName.split(/\s+/);
-
-          const purchaseEventData = {
-            value: activePackage.offerPrice,
-            currency: 'BDT',
-            content_ids: [activePackage.id],
-            content_name: `Reseller Package - ${activePackage.name}`,
-            content_type: 'product',
-            num_items: 1,
-            contents: [
-              {
-                id: activePackage.id,
-                quantity: 1,
-                item_price: activePackage.offerPrice,
-              },
-            ],
-          };
-
-          const purchaseUserData: any = {
-            em: values.email?.trim().toLowerCase() || session?.user?.email || '',
-            ph: cleanedPhone,
-            fn: nameParts[0] || '',
-            ln: nameParts.slice(1).join(' ') || '',
-            ct: values.district || 'Dhaka',
-            st: values.division || 'Dhaka',
-            country: 'bd',
-          };
-
-          const eventId = data.reseller?._id || `reseller_${Date.now()}`;
-          fbEvent('Purchase', purchaseEventData, purchaseUserData, eventId);
-          ttEvent('Purchase', purchaseEventData, purchaseUserData, eventId);
-        } catch (trackingError) {
-          console.error('Purchase tracking error:', trackingError);
-        }
+        // Purchase event is not fired automatically on registration submission (verified manually by admin)
 
         setSuccess(true);
         toast.success('রিসেলার আবেদন ও পেমেন্ট তথ্য সফলভাবে সাবমিট হয়েছে!');

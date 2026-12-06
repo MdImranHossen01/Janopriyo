@@ -962,6 +962,7 @@ export async function GET(req: NextRequest) {
     const toDate = searchParams.get('to') || '';
     const resellerId = searchParams.get('resellerId') || '';
     const commissionStatus = searchParams.get('commissionStatus') || '';
+    const filterLastContacted = searchParams.get('filterLastContacted') || '';
 
     await connectToDatabase();
 
@@ -1040,6 +1041,27 @@ export async function GET(req: NextRequest) {
           });
         } else {
           query.status = status;
+        }
+      }
+      if (filterLastContacted && filterLastContacted !== 'all') {
+        query.$and = query.$and || [];
+        if (filterLastContacted === 'never') {
+          query.$and.push({
+            $or: [{ lastContactedAt: { $exists: false } }, { lastContactedAt: null }],
+          });
+        } else {
+          const days = parseInt(filterLastContacted, 10);
+          if (!isNaN(days)) {
+            const limitDate = new Date();
+            limitDate.setDate(limitDate.getDate() - days);
+            query.$and.push({
+              $or: [
+                { lastContactedAt: { $lt: limitDate } },
+                { lastContactedAt: { $exists: false } },
+                { lastContactedAt: null },
+              ],
+            });
+          }
         }
       }
       if (resellerId && resellerId !== 'all') {

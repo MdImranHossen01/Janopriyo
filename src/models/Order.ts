@@ -68,6 +68,8 @@ export interface IOrder extends Document {
     transactionId?: string;
   };
   internalNote?: string;
+  lastContactedAt?: Date;
+  contactedToday?: boolean;
   customerNote?: string;
   systemNote?: string;
   resellerCommission?: number;
@@ -163,6 +165,8 @@ const OrderSchema: Schema<IOrder> = new Schema(
       transactionId: { type: String },
     },
     internalNote: { type: String, default: '' },
+    lastContactedAt: { type: Date },
+    contactedToday: { type: Boolean, default: false },
     customerNote: { type: String, default: '' },
     systemNote: { type: String, default: '' },
     resellerCommission: { type: Number, default: 0, min: 0 },

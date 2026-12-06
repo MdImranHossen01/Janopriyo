@@ -574,47 +574,7 @@ export default function OrderForm({
         const order = await response.json();
         submissionSucceededRef.current = true;
 
-        // CAPI & Pixel Purchase Event
-        try {
-          const nameParts = values.fullName.trim().split(/\s+/);
-          const purchaseEventData = {
-            value: order.totalAmount ?? finalTotal,
-            currency: 'BDT',
-            content_ids: [selectedProduct.productId],
-            content_type: 'product',
-            num_items: 1,
-            contents: [{
-              id: selectedProduct.productId,
-              quantity: quantity,
-              item_price: basePrice,
-            }],
-          };
-
-          const purchaseUserData: any = {
-            em: '',
-            ph: values.phone,
-            fn: nameParts[0] || '',
-            ln: nameParts.slice(1).join(' ') || '',
-            country: 'bd',
-          };
-
-          if (values.deliveryArea === 'inside') {
-            purchaseUserData.ct = 'Dhaka';
-            purchaseUserData.st = 'Dhaka';
-          }
-
-          if (resellerSubdomain) {
-            // Facebook Purchase event is fired server-side via Meta CAPI only when the order is confirmed
-            import('@/lib/reseller-pixel').then(({ resellerTtEvent }) => {
-              resellerTtEvent(resellerSubdomain, 'Purchase', purchaseEventData, purchaseUserData, order._id);
-            }).catch(() => {});
-          } else {
-            // Facebook Purchase event for Mother Shop is fired server-side via Meta CAPI only when admin confirms the order
-            ttEvent('Purchase', purchaseEventData, purchaseUserData, order._id);
-          }
-        } catch (trackingError) {
-          console.error('Tracking error:', trackingError);
-        }
+        // Purchase event is fired server-side via Meta CAPI only when the order is confirmed
 
         if (values.paymentMethod === 'Online') {
           // Initialize SSLCommerz Payment

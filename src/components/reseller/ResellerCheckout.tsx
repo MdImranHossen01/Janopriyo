@@ -546,42 +546,8 @@ export function ResellerCheckout({ subdomain, storeInfo, resellerId }: Props) {
       if (res.ok) {
         submissionSucceededRef.current = true;
         const orderShortId = data.shortId || data.orderId;
-        const nameParts = (values.fullName || '').trim().split(/\s+/);
-        const validItems = cart.filter(i => i.resellerProductId || i.productId);
 
-        const purchaseEventData = {
-          value: data.totalAmount ?? finalTotal,
-          currency: 'BDT',
-          content_ids: validItems.map(i => i.resellerProductId || i.productId),
-          content_type: 'product',
-          num_items: validItems.reduce((s, i) => s + (Number(i.quantity) || 1), 0),
-          contents: validItems.map(i => ({
-            id: i.resellerProductId || i.productId,
-            quantity: Number(i.quantity) || 1,
-            item_price: Number(i.price) || 0,
-            price: Number(i.price) || 0,
-          })),
-        };
-
-        const purchaseUserData: any = {
-          em: customerProfile?.email || '',
-          ph: values.phone,
-          fn: nameParts[0] || '',
-          ln: nameParts.slice(1).join(' ') || '',
-          country: 'bd',
-        };
-
-        if (values.deliveryArea === 'inside') {
-          purchaseUserData.ct = 'Dhaka';
-          purchaseUserData.st = 'Dhaka';
-        }
-
-        // Facebook Purchase event is fired server-side via Meta CAPI only when the order is confirmed
-        try {
-          resellerTtEvent(subdomain, 'Purchase', purchaseEventData, purchaseUserData, orderShortId);
-        } catch (trackingErr) {
-          console.error('[Reseller Tracking Error]', trackingErr);
-        }
+        // Purchase event is fired server-side via Meta CAPI only when the order is confirmed
 
         if (values.paymentMethod === 'stripe') {
           const stripeRes = await fetch('/api/payment/stripe/checkout', {

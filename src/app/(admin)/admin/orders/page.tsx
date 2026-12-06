@@ -159,6 +159,7 @@ function OrdersContent() {
   const [resellers, setResellers] = useState<any[]>([]);
   const [resellerFilter, setResellerFilter] = useState(searchParams.get('resellerId') || 'all');
   const [commissionFilter, setCommissionFilter] = useState(searchParams.get('commissionStatus') || 'All');
+  const [filterLastContacted, setFilterLastContacted] = useState(searchParams.get('filterLastContacted') || 'all');
   const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || 'All');
   const [dateFilter, setDateFilter] = useState({
     from: searchParams.get('from') || '',
@@ -263,6 +264,9 @@ function OrdersContent() {
       if (commissionFilter !== 'All') {
         queryParams.set('commissionStatus', commissionFilter);
       }
+      if (filterLastContacted !== 'all') {
+        queryParams.set('filterLastContacted', filterLastContacted);
+      }
       const res = await fetch(`/api/orders?${queryParams.toString()}`);
       if (!res.ok) {
         throw new Error(`Failed to load orders: ${res.status} ${res.statusText}`);
@@ -289,7 +293,7 @@ function OrdersContent() {
 
   useEffect(() => {
     fetchOrders(currentPage);
-  }, [currentPage, debouncedSearchTerm, statusFilter, dateFilter.from, dateFilter.to, resellerFilter, commissionFilter]);
+  }, [currentPage, debouncedSearchTerm, statusFilter, dateFilter.from, dateFilter.to, resellerFilter, commissionFilter, filterLastContacted]);
 
   // Fetch resellers for filter
   useEffect(() => {
@@ -900,6 +904,43 @@ function OrdersContent() {
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => { setCommissionFilter('cancelled'); setCurrentPage(1); }} className={commissionFilter === 'cancelled' ? 'bg-accent font-bold text-red-700' : ''}>
                 <span className="w-2 h-2 rounded-full bg-red-500 mr-2 shrink-0"></span> Cancelled
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {/* Need Contact Filter */}
+        <div className="w-full md:w-44 shrink-0">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="h-10 w-full justify-between px-3 font-normal text-xs">
+                <span className="truncate">
+                  {filterLastContacted === 'all' ? 'Any last contact' :
+                   filterLastContacted === '7' ? 'Not contacted > 7d' :
+                   filterLastContacted === '30' ? 'Not contacted > 30d' :
+                   filterLastContacted === '90' ? 'Not contacted > 90d' :
+                   'Never contacted'}
+                </span>
+                <ChevronDown className="ml-1.5 h-3.5 w-3.5 opacity-50 shrink-0" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-52">
+              <DropdownMenuLabel className="text-xs">Need Contact</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => { setFilterLastContacted('all'); setCurrentPage(1); }} className={filterLastContacted === 'all' ? 'bg-accent font-bold' : ''}>
+                Any last contact time
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { setFilterLastContacted('7'); setCurrentPage(1); }} className={filterLastContacted === '7' ? 'bg-accent font-bold' : ''}>
+                Not contacted over 7 days
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { setFilterLastContacted('30'); setCurrentPage(1); }} className={filterLastContacted === '30' ? 'bg-accent font-bold' : ''}>
+                Not contacted over 30 days
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { setFilterLastContacted('90'); setCurrentPage(1); }} className={filterLastContacted === '90' ? 'bg-accent font-bold' : ''}>
+                Not contacted over 90 days
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { setFilterLastContacted('never'); setCurrentPage(1); }} className={filterLastContacted === 'never' ? 'bg-accent font-bold' : ''}>
+                Never contacted
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

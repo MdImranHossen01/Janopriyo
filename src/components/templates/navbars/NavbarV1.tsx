@@ -667,10 +667,10 @@ export default function NavbarV1({ initialCategories = [], initialBrands = [] }:
                 </Link>
               </div>
 
-              {/* Center: Category Navigation Menu Slider + Pinned (Brand, Shop) */}
-              <div className="flex-1 flex items-center min-w-0 px-2 gap-2 overflow-hidden">
+              {/* Center: Category Navigation Menu Slider + Brand & Shop right after categories */}
+              <div className="flex-1 flex items-center justify-start min-w-0 px-2 gap-2">
                 {/* Left: Scrollable Category Strip with Left & Right arrows */}
-                <div className="relative flex-1 flex items-center min-w-0 group/stickyscroll">
+                <div className="relative flex items-center min-w-0 max-w-full shrink group/stickyscroll">
                   {/* Left Scroll Arrow */}
                   {canStickyScrollLeft && (
                     <button
@@ -691,7 +691,7 @@ export default function NavbarV1({ initialCategories = [], initialBrands = [] }:
                     onMouseLeave={handleStickyMouseLeaveOrUp}
                     onMouseUp={handleStickyMouseLeaveOrUp}
                     onMouseMove={handleStickyMouseMove}
-                    className="flex-1 overflow-x-auto scroll-smooth min-w-0 select-none"
+                    className="overflow-x-auto scroll-smooth min-w-0 max-w-full select-none"
                     style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
                   >
                     <nav className="flex items-center gap-0.5 xl:gap-1 flex-nowrap w-max py-0.5 px-0.5">
@@ -1222,10 +1222,10 @@ export default function NavbarV1({ initialCategories = [], initialBrands = [] }:
                   </div>
                 </div>
 
-                {/* Row 2: Category Slider (Full available width, arrows for overflow) + Brand & Shop */}
-                <div className="flex items-center justify-between w-full min-w-0 pt-0.5 pb-0.5 gap-2">
-                  {/* Category Slider Container: Takes full available space */}
-                  <div className="relative flex-1 flex items-center min-w-0">
+                {/* Row 2: Category Slider (arrows on overflow) + Brand & Shop immediately after categories */}
+                <div className="flex items-center justify-start w-full min-w-0 pt-0.5 pb-0.5 gap-2">
+                  {/* Category Slider Container: Shrinks to content width, scrolls only when overflowing */}
+                  <div className="relative flex items-center min-w-0 max-w-full shrink">
                     {/* Left Scroll Arrow */}
                     {canScrollLeft && (
                       <button
@@ -1246,7 +1246,7 @@ export default function NavbarV1({ initialCategories = [], initialBrands = [] }:
                       onMouseLeave={handleMouseLeaveOrUp}
                       onMouseUp={handleMouseLeaveOrUp}
                       onMouseMove={handleMouseMove}
-                      className="flex-1 overflow-x-auto scroll-smooth min-w-0 select-none"
+                      className="overflow-x-auto scroll-smooth min-w-0 max-w-full select-none"
                       style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
                     >
                       <nav className="flex items-center gap-0.5 xl:gap-1 flex-nowrap w-max py-0.5 px-0.5">
