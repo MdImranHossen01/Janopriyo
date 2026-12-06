@@ -100,8 +100,12 @@
       document.querySelector('#pane-side [aria-selected="true"]') ||
       document.querySelector('#pane-side [data-active="true"]');
     if (selectedRow) {
-      const found = extractPhoneFromText(selectedRow.innerText || "");
-      if (found) return found;
+      // Check ONLY the contact title (first [title]) — never the last message preview!
+      const firstTitleEl = selectedRow.querySelector('span[dir="auto"][title], [title]');
+      if (firstTitleEl) {
+        const found = extractPhoneFromText(firstTitleEl.getAttribute("title") || "");
+        if (found) return found;
+      }
     }
 
     // Fallback for saved contacts: extract real phone from message data-id="..._8801XXXXXXXXX@c.us_..."
@@ -119,8 +123,17 @@
     for (const h of sideHeaders) {
       if (h.closest("#pane-side") || h.closest("#main") || h.closest("#st-wa-order-bar")) continue;
       if (/contact info|business info/i.test(h.innerText || "")) {
-        const container = h.parentElement?.parentElement || h.parentElement;
-        if (container) {
+        let container = h.parentElement;
+        while (
+          container &&
+          container.parentElement &&
+          container.parentElement.id !== "app" &&
+          !container.parentElement.querySelector("#main") &&
+          !container.parentElement.querySelector("#pane-side")
+        ) {
+          container = container.parentElement;
+        }
+        if (container && !container.querySelector("#main") && !container.querySelector("#pane-side")) {
           const found = extractPhoneFromText(container.innerText || "");
           if (found) return found;
         }
@@ -421,35 +434,60 @@
 
     if (isDueRequest) {
       const lines = [
-        `আসসালামু আলাইকুম ${customerName},`,
-        `আপনার অর্ডার #${orderRef} এর মোট বিল ৳${formatMoney(order.totalAmount)}।`,
-        order.paidAmount > 0 ? `পরিশোধিত: ৳${formatMoney(order.paidAmount)} | বকেয়া (Due): *৳${formatMoney(order.dueAmount)}*।` : `বকেয়া (Due): *৳${formatMoney(order.dueAmount)}*।`,
-        `অনুগ্রহ করে বকেয়া টাকা পরিশোধ করে আমাদের কনফার্ম করুন।`,
+        `আসসালামু আলাইকুম ${customerName}!`,
+        "",
+        `🧾 *অর্ডার ইনভয়েস #${orderRef}*`,
+        "",
+        `📊 *বিল সামারি:*`,
+        `• মোট বিল: *৳${formatMoney(order.totalAmount)}*`,
       ];
-      if (shareUrl) lines.push(`ইনভয়েস লিংক: ${shareUrl}`);
-      lines.push(`ধন্যবাদ — ${storeName}`);
+      if (Number(order.paidAmount || 0) > 0) {
+        lines.push(`• পরিশোধিত: *৳${formatMoney(order.paidAmount)}*`);
+      }
+      lines.push(`• অবশিষ্ট বকেয়া (Due): *৳${formatMoney(order.dueAmount)}*`);
+      if (shareUrl) {
+        lines.push("");
+        lines.push(`🔗 *ইনভয়েস লিংক:*`);
+        lines.push(shareUrl);
+      }
+      lines.push("");
+      lines.push(`অনুগ্রহ করে বকেয়া টাকা পরিশোধ করে আমাদের কনফার্ম করুন। ধন্যবাদ — *${storeName}*`);
       return lines.join("\n");
     }
 
     const lines = [
       `আসসালামু আলাইকুম ${customerName}!`,
-      `আপনার অর্ডার ইনভয়েস #${orderRef} (${order.status}):`,
+      "",
+      `🧾 *অর্ডার ইনভয়েস #${orderRef}* (${order.status})`,
     ];
     if (itemsList) lines.push(itemsList);
-    if (order.discount > 0) {
-      lines.push(`ডিসকাউন্ট: -৳${formatMoney(order.discount)}`);
+    lines.push("");
+    lines.push(`📊 *বিল সামারি:*`);
+    if (Number(order.subtotal || 0) > 0) {
+      lines.push(`• সাবটোটাল: ৳${formatMoney(order.subtotal)}`);
     }
-    if (order.deliveryCharge > 0) {
-      lines.push(`ডেলিভারি চার্জ: ৳${formatMoney(order.deliveryCharge)}`);
+    if (Number(order.deliveryCharge || 0) > 0) {
+      lines.push(`• ডেলিভারি চার্জ: ৳${formatMoney(order.deliveryCharge)}`);
     }
-    lines.push(`মোট বিল: *৳${formatMoney(order.totalAmount)}*`);
-    if (order.dueAmount > 0) {
-      lines.push(`বকেয়া (Due): *৳${formatMoney(order.dueAmount)}*`);
+    if (Number(order.discount || 0) > 0) {
+      lines.push(`• ডিসকাউন্ট: -৳${formatMoney(order.discount)}`);
+    }
+    lines.push(`• মোট বিল: *৳${formatMoney(order.totalAmount)}*`);
+    if (Number(order.paidAmount || 0) > 0) {
+      lines.push(`• পরিশোধিত: *৳${formatMoney(order.paidAmount)}*`);
+    }
+    if (Number(order.dueAmount || 0) > 0) {
+      lines.push(`• অবশিষ্ট বকেয়া (Due): *৳${formatMoney(order.dueAmount)}*`);
     } else {
-      lines.push(`পেমেন্ট স্ট্যাটাস: *Paid*`);
+      lines.push(`• পেমেন্ট স্ট্যাটাস: *সম্পূর্ণ পরিশোধিত (Paid) ✅*`);
     }
-    if (shareUrl) lines.push(`ইনভয়েস দেখুন: ${shareUrl}`);
-    lines.push(`ধন্যবাদ — ${storeName}`);
+    if (shareUrl) {
+      lines.push("");
+      lines.push(`🔗 *ইনভয়েস লিংক:*`);
+      lines.push(shareUrl);
+    }
+    lines.push("");
+    lines.push(`ধন্যবাদ — *${storeName}*`);
     return lines.join("\n");
   }
 
@@ -1037,7 +1075,21 @@
     const copyBtn = bar.querySelector("#st-wa-copy-phone-btn");
     const newOrderBtn = bar.querySelector("#st-wa-new-order-btn");
     const phone = getActiveChatPhone();
+    const chatName = getActiveChatName();
     if (!phone) {
+      if (chatName) {
+        if (lastPhone !== `__name__:${chatName}`) {
+          lastPhone = `__name__:${chatName}`;
+          activeData = null;
+          copyBtn.style.display = "none";
+          newOrderBtn.style.display = "inline-block";
+          document.getElementById("st-wa-details-drawer")?.remove();
+          document.getElementById("st-wa-create-order-drawer")?.remove();
+          renderBarState();
+          bar.querySelector("#st-wa-summary").textContent = `${chatName} (Click name for #)`;
+        }
+        return;
+      }
       if (lastPhone) {
         lastPhone = "";
         activeData = null;
