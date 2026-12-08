@@ -177,7 +177,7 @@ export async function generateMetadata(): Promise<Metadata> {
         template: `%s`,
       },
       description: settings.metaDescription || settings.brandName || "Your ultimate destination for quality products.",
-      manifest: '/manifest.json',
+      manifest: '/manifest.webmanifest',
       icons: {
         icon: settings.logoUrl || '/favicon.ico',
         shortcut: settings.logoUrl || '/favicon.ico',
@@ -290,6 +290,11 @@ export default async function RootLayout({
             <link rel="shortcut icon" href="/favicon.ico" />
           </>
         )}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.__deferredInstallPrompt=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__deferredInstallPrompt=e;window.dispatchEvent(new CustomEvent('pwa-install-available'));});window.addEventListener('appinstalled',function(){window.__deferredInstallPrompt=null;});`,
+          }}
+        />
       </head>
       <body
         className="antialiased min-h-full flex flex-col overflow-x-clip font-sans"

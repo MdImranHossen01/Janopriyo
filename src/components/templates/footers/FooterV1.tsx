@@ -62,14 +62,27 @@ export default function FooterV1() {
     const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
     setIsIOS(isIOSDevice);
 
+    if ((window as any).__deferredInstallPrompt) {
+      setDeferredPrompt((window as any).__deferredInstallPrompt);
+    }
+
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
+      (window as any).__deferredInstallPrompt = e;
       setDeferredPrompt(e);
     };
 
+    const handleInstallAvailable = () => {
+      if ((window as any).__deferredInstallPrompt) {
+        setDeferredPrompt((window as any).__deferredInstallPrompt);
+      }
+    };
+
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('pwa-install-available', handleInstallAvailable);
 
     const handleAppInstalled = () => {
+      (window as any).__deferredInstallPrompt = null;
       setDeferredPrompt(null);
       setIsStandalone(true);
       toast.success('App installed successfully!');
@@ -79,6 +92,7 @@ export default function FooterV1() {
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('pwa-install-available', handleInstallAvailable);
       window.removeEventListener('appinstalled', handleAppInstalled);
     };
   }, []);
@@ -91,18 +105,20 @@ export default function FooterV1() {
       return;
     }
 
-    if (!deferredPrompt) {
-      toast.info('To install the app: Click your browser menu (e.g. three dots icon in Chrome) and select "Install App" or "Add to Home Screen".', {
+    const promptEvent = deferredPrompt || (window as any).__deferredInstallPrompt;
+    if (!promptEvent) {
+      toast.info('To install the app: Open in Chrome, tap the menu (three dots) and select "Install App" or "Add to Home Screen".', {
         duration: 6000,
       });
       return;
     }
 
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
+    promptEvent.prompt();
+    const { outcome } = await promptEvent.userChoice;
     if (outcome === 'accepted') {
       toast.success('Thank you for installing our app!');
     }
+    (window as any).__deferredInstallPrompt = null;
     setDeferredPrompt(null);
   };
 
