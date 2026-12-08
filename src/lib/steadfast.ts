@@ -22,8 +22,17 @@ export async function createSteadfastOrder(payload: SteadfastOrderPayload, confi
     throw new Error('Steadfast API Key or Secret Key is missing in settings.');
   }
 
-  // Validate phone number (exactly 11 digits required by Steadfast)
-  const cleanPhone = payload.recipient_phone.replace(/\D/g, '');
+  // Extract first valid phone token (supports comma-separated numbers & @username handles)
+  const firstPhoneToken =
+    String(payload.recipient_phone || '')
+      .split(',')
+      .map((s) => s.trim())
+      .find((s) => s && !s.startsWith('@') && s.replace(/\D/g, '').length >= 10) ||
+    payload.recipient_phone;
+  let cleanPhone = String(firstPhoneToken || '').replace(/\D/g, '');
+  if (cleanPhone.startsWith('880') && cleanPhone.length === 13) {
+    cleanPhone = '0' + cleanPhone.slice(3);
+  }
   if (cleanPhone.length !== 11) {
     throw new Error('Steadfast requires exactly 11 digits for recipient phone number.');
   }

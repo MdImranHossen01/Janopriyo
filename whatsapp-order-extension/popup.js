@@ -1,5 +1,4 @@
 const storeUrlInput = document.getElementById("storeUrl");
-const syncSecretInput = document.getElementById("syncSecret");
 const saveBtn = document.getElementById("saveBtn");
 const testBtn = document.getElementById("testBtn");
 const statusMsg = document.getElementById("statusMsg");
@@ -13,7 +12,6 @@ async function init() {
   const res = await chrome.runtime.sendMessage({ type: "GET_STORE_CONFIG" });
   if (res?.ok && res.config) {
     storeUrlInput.value = res.config.storeUrl || "";
-    syncSecretInput.value = res.config.syncSecret || "";
   }
 }
 
@@ -26,13 +24,24 @@ saveBtn.addEventListener("click", async () => {
   await chrome.storage.local.set({
     storeConfig: {
       storeUrl,
-      syncSecret: syncSecretInput.value.trim(),
+      syncSecret: "",
     },
   });
   setStatus("✓ Saved! Refresh web.whatsapp.com.");
 });
 
 testBtn.addEventListener("click", async () => {
+  const storeUrl = storeUrlInput.value.trim().replace(/\/+$/, "");
+  if (!storeUrl) {
+    setStatus("Please enter a valid Store URL", true);
+    return;
+  }
+  await chrome.storage.local.set({
+    storeConfig: {
+      storeUrl,
+      syncSecret: "",
+    },
+  });
   setStatus("Connecting...");
   const res = await chrome.runtime.sendMessage({ type: "PING_STORE" });
   if (res?.ok && res.data?.ok) {

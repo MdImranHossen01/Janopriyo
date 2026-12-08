@@ -270,33 +270,7 @@
     bar.querySelector("#st-wa-tracking-btn").addEventListener("click", () => {
       const order = activeData?.latestOrder;
       if (!order) return;
-      const storeUrl = (storeConfig.storeUrl || "").replace(/\/+$/, "");
-      const orderRef = getOrderRef(order);
-      const courier = order.shippingDetails?.courierName || "";
-      const tracking =
-        order.shippingDetails?.trackingId ||
-        order.shippingDetails?.trackingCode ||
-        order.shippingDetails?.consignmentId ||
-        "";
-      const trackLink = order.shippingDetails?.trackingUrl || (storeUrl ? `${storeUrl}/track-order` : "");
-      const invoiceLink = getOrderShareUrl(order);
-
-      const lines = [
-        `আসসালামু আলাইকুম ${order.shippingAddress?.fullName || ""}!`,
-        `আপনার অর্ডার #${orderRef} (৳${formatMoney(order.totalAmount)}) এর বর্তমান স্ট্যাটাস: *${order.status}*।`,
-      ];
-      if (courier || tracking) {
-        lines.push(`কুরিয়ার: ${courier || "Courier"}${tracking ? ` | Tracking/Consignment: ${tracking}` : ""}`);
-      }
-      if (trackLink) {
-        lines.push(`অর্ডার ট্র্যাক করুন: ${trackLink}`);
-      }
-      if (invoiceLink) {
-        lines.push(`ইনভয়েস লিংক: ${invoiceLink}`);
-      }
-      lines.push(`ধন্যবাদ — ${activeData.storeName || "Store"}`);
-
-      insertIntoComposer(lines.join("\n"));
+      insertIntoComposer(buildTrackingMessage(order));
       showToast("✓ Tracking message pasted — press Enter to send!");
     });
 
@@ -491,6 +465,37 @@
     return lines.join("\n");
   }
 
+  function buildTrackingMessage(order) {
+    const storeUrl = (storeConfig.storeUrl || "").replace(/\/+$/, "");
+    const orderRef = getOrderRef(order);
+    const courier = order.shippingDetails?.courierName || "";
+    const tracking =
+      order.shippingDetails?.trackingId ||
+      order.shippingDetails?.trackingCode ||
+      order.shippingDetails?.consignmentId ||
+      "";
+    const trackLink =
+      order.shippingDetails?.trackingUrl ||
+      (storeUrl ? `${storeUrl}/track-order` : "");
+    const invoiceLink = getOrderShareUrl(order);
+
+    const lines = [
+      `আসসালামু আলাইকুম ${order.shippingAddress?.fullName || ""}!`,
+      `আপনার অর্ডার #${orderRef} (৳${formatMoney(order.totalAmount)}) এর বর্তমান স্ট্যাটাস: *${order.status}*।`,
+    ];
+    if (courier || tracking) {
+      lines.push(`কুরিয়ার: ${courier || "Courier"}${tracking ? ` | Tracking/Consignment: ${tracking}` : ""}`);
+    }
+    if (trackLink) {
+      lines.push(`অর্ডার ট্র্যাক করুন: ${trackLink}`);
+    }
+    if (invoiceLink) {
+      lines.push(`ইনভয়েস লিংক: ${invoiceLink}`);
+    }
+    lines.push(`ধন্যবাদ — *${activeData?.storeName || "Store"}*`);
+    return lines.join("\n");
+  }
+
   function renderOrderDetailsDrawerContent() {
     const drawer = document.getElementById("st-wa-details-drawer");
     if (!drawer || !activeData?.latestOrder) return;
@@ -575,8 +580,15 @@
 
             ${
               order.shippingDetails?.courierName || tracking
-                ? `<div style="font-size:10.5px;color:#94a3b8;margin-bottom:6px;">🚚 ${escapeHtml(order.shippingDetails?.courierName || "Courier")}${tracking ? ` • <span style="color:#e2e8f0;">${escapeHtml(tracking)}</span>` : ""}</div>`
-                : ""
+                ? `<div style="font-size:10.5px;color:#4ade80;margin-bottom:6px;background:rgba(22,163,74,0.12);border:1px solid rgba(74,222,128,0.28);border-radius:6px;padding:4px 7px;">✅ Booked: <strong>${escapeHtml(order.shippingDetails?.courierName || "Courier")}</strong>${tracking ? ` • <span style="color:#e2e8f0;">${escapeHtml(tracking)}</span>` : ""}</div>`
+                : `<div style="display:flex;gap:5px;align-items:center;margin-bottom:6px;">
+                    <select class="st-courier-sel" data-order-id="${escapeHtml(order._id)}" style="background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:3px 6px;font-size:10.5px;outline:none;cursor:pointer;">
+                      <option value="steadfast">Steadfast</option>
+                      <option value="pathao">Pathao</option>
+                      <option value="redx">RedX</option>
+                    </select>
+                    <button type="button" class="st-book-courier-btn" data-order-id="${escapeHtml(order._id)}" style="background:#ea580c;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:10.5px;font-weight:700;cursor:pointer;">📦 Book Courier</button>
+                  </div>`
             }
 
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
@@ -586,6 +598,7 @@
                   : ""
               }
               <button type="button" class="st-send-inv-btn" data-order-id="${escapeHtml(order._id)}" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:4px 7px;font-size:10.5px;font-weight:600;cursor:pointer;">📤 Send Invoice</button>
+              <button type="button" class="st-send-track-btn" data-order-id="${escapeHtml(order._id)}" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:4px 7px;font-size:10.5px;font-weight:600;cursor:pointer;">🚚 Tracking</button>
               <button type="button" class="st-edit-ord-btn" data-order-id="${escapeHtml(order._id)}" style="background:#4f46e5;color:#fff;border:none;border-radius:6px;padding:4px 7px;font-size:10.5px;font-weight:600;cursor:pointer;">✏️ Edit</button>
               ${
                 hasDue
@@ -669,6 +682,60 @@
         if (!ord) return;
         insertIntoComposer(buildInvoiceMessage(ord, false));
         showToast("✓ Invoice message pasted — press Enter to send!");
+      });
+    });
+
+    drawer.querySelectorAll(".st-send-track-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const oid = btn.getAttribute("data-order-id");
+        const ord = orders.find((o) => String(o._id) === String(oid));
+        if (!ord) return;
+        insertIntoComposer(buildTrackingMessage(ord));
+        showToast("✓ Tracking message pasted — press Enter to send!");
+      });
+    });
+
+    drawer.querySelectorAll(".st-book-courier-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const oid = btn.getAttribute("data-order-id");
+        if (!oid) return;
+        const sel = drawer.querySelector(`.st-courier-sel[data-order-id="${oid}"]`);
+        const provider = sel ? sel.value : "steadfast";
+        const providerLabel = provider === "pathao" ? "Pathao" : provider === "redx" ? "RedX" : "Steadfast";
+
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = `Booking ${providerLabel}...`;
+
+        try {
+          const res = await chrome.runtime.sendMessage({
+            type: "BOOK_COURIER",
+            orderId: oid,
+            provider,
+          });
+
+          const firstResult = Array.isArray(res?.data?.results) ? res.data.results[0] : null;
+          if (res?.ok && (!firstResult || firstResult.success !== false)) {
+            showToast(`✓ Order booked with ${providerLabel}!`);
+            if (lastPhone) {
+              await fetchAndRenderOrders(lastPhone, true);
+              renderOrderDetailsDrawerContent();
+            }
+          } else {
+            const errMsg =
+              firstResult?.message ||
+              res?.data?.message ||
+              res?.message ||
+              `Failed to book with ${providerLabel}`;
+            showToast(`✗ ${errMsg}`, true);
+            btn.disabled = false;
+            btn.textContent = origText;
+          }
+        } catch (err) {
+          showToast(`✗ ${err?.message || "Courier booking error"}`, true);
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
       });
     });
 

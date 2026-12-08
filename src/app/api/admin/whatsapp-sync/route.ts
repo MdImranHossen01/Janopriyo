@@ -293,10 +293,12 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const primaryPhoneToken = phone.split(',')[0]?.trim() || phone;
-      const digitsPhone = primaryPhoneToken.replace(/[^0-9]/g, '') || 'guest';
+      const phoneTokens = phone.split(',').map((s) => s.trim()).filter(Boolean);
+      const primaryPhoneToken = phoneTokens.find((s) => !s.startsWith('@')) || phoneTokens[0] || phone;
+      const digitsPhone = primaryPhoneToken.replace(/[^0-9]/g, '');
+      const handleSlug = primaryPhoneToken.replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase() || 'guest';
       const rawEmail = String(shipping.email || '').trim();
-      const primaryEmail = (rawEmail.split(',')[0]?.trim() || `${digitsPhone}@manual.order`).toLowerCase();
+      const primaryEmail = (rawEmail.split(',')[0]?.trim() || `${digitsPhone || handleSlug}@manual.order`).toLowerCase();
 
       let user = await User.findOne({
         $or: [{ email: primaryEmail }, { phone: primaryPhoneToken }],

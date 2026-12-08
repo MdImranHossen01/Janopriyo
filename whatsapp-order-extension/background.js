@@ -102,6 +102,20 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         return;
       }
 
+      if (message.type === "BOOK_COURIER") {
+        const provider = String(message.provider || "steadfast").toLowerCase();
+        if (!["steadfast", "pathao", "redx"].includes(provider)) {
+          sendResponse({ ok: false, data: { message: "Invalid courier provider" } });
+          return;
+        }
+        const result = await callStoreApi(`/api/admin/courier/${provider}`, {
+          method: "POST",
+          body: JSON.stringify({ orderIds: [message.orderId] }),
+        });
+        sendResponse(result);
+        return;
+      }
+
       sendResponse({ ok: false, message: "Unknown message type" });
     } catch (err) {
       sendResponse({ ok: false, message: err?.message || "Extension error" });
