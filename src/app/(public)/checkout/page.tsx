@@ -50,7 +50,7 @@ const checkoutSchema = z.object({
   deliveryArea: z.enum(['inside', 'outside'], {
     message: 'ডেলিভারি এলাকা নির্বাচন করুন',
   }),
-  paymentMethod: z.enum(['COD', 'Online', 'Manual'], {
+  paymentMethod: z.enum(['COD', 'Online', 'bKash', 'Nagad', 'Manual'], {
     message: 'Select a payment method'
   }),
   notes: z.string().optional(),
@@ -440,9 +440,19 @@ function CheckoutContent() {
 
         // Purchase event is fired server-side via Meta CAPI only when admin confirms the order
 
-        if (values.paymentMethod === 'Online') {
-          // Initialize SSLCommerz Payment
-          const initRes = await fetch('/api/payment/init', {
+        if (
+          values.paymentMethod === 'Online' ||
+          values.paymentMethod === 'bKash' ||
+          values.paymentMethod === 'Nagad'
+        ) {
+          const initEndpoint =
+            values.paymentMethod === 'bKash'
+              ? '/api/payment/bkash/init'
+              : values.paymentMethod === 'Nagad'
+              ? '/api/payment/nagad/init'
+              : '/api/payment/init';
+
+          const initRes = await fetch(initEndpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ orderId: order._id }),
@@ -450,15 +460,12 @@ function CheckoutContent() {
 
           if (initRes.ok) {
             const { url } = await initRes.json();
-            // Clear cart ONLY after successful payment initialization
             dispatch(clearCart());
-            // Redirect to SSLCommerz Gateway
             window.location.href = url;
-            return; // Stop further execution
+            return;
           } else {
             const initError = await initRes.json();
             toast.error(initError.message || 'Failed to initialize payment gateway. Please try paying from your dashboard.');
-            // Still clear cart if the order was created successfully
             dispatch(clearCart());
             setSuccessOrderId(order._id);
             setShowSuccessModal(true);
@@ -1038,6 +1045,30 @@ function CheckoutContent() {
                                       ℹ️ ডেলিভারি তথ্য পূরণ করে নিচের বাটনে ক্লিক করলেই সরাসরি SSLCommerz-এর নিরাপদ পেমেন্ট পেজে নিয়ে যাওয়া হবে, যেখান থেকে কার্ড/বিকাশ/নগদ দিয়ে পেমেন্ট সম্পন্ন করতে পারবেন।
                                     </p>
                                   )}
+                                </FormLabel>
+                              </FormItem>
+                            )}
+
+                            {settings?.paymentConfig?.bkash?.active && (
+                              <FormItem className="flex items-center space-x-3 space-y-0 border rounded-lg p-4 cursor-pointer hover:bg-muted/50 transition-colors">
+                                <FormControl>
+                                  <RadioGroupItem value="bKash" />
+                                </FormControl>
+                                <FormLabel className="font-bold flex-1 cursor-pointer">
+                                  <span>bKash Online Payment</span>
+                                  <p className="text-xs font-normal text-muted-foreground mt-1">Pay instantly via official bKash Merchant Gateway.</p>
+                                </FormLabel>
+                              </FormItem>
+                            )}
+
+                            {settings?.paymentConfig?.nagad?.active && (
+                              <FormItem className="flex items-center space-x-3 space-y-0 border rounded-lg p-4 cursor-pointer hover:bg-muted/50 transition-colors">
+                                <FormControl>
+                                  <RadioGroupItem value="Nagad" />
+                                </FormControl>
+                                <FormLabel className="font-bold flex-1 cursor-pointer">
+                                  <span>Nagad Online Payment</span>
+                                  <p className="text-xs font-normal text-muted-foreground mt-1">Pay instantly via official Nagad Merchant Gateway.</p>
                                 </FormLabel>
                               </FormItem>
                             )}

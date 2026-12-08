@@ -419,6 +419,22 @@ export const sanitizePublicSettings = (settings: any) => {
             },
           }
         : {}),
+      ...(safe.paymentConfig.bkash
+        ? {
+            bkash: {
+              active: Boolean(safe.paymentConfig.bkash.active),
+              isSandbox: safe.paymentConfig.bkash.isSandbox ?? true,
+            },
+          }
+        : {}),
+      ...(safe.paymentConfig.nagad
+        ? {
+            nagad: {
+              active: Boolean(safe.paymentConfig.nagad.active),
+              isSandbox: safe.paymentConfig.nagad.isSandbox ?? true,
+            },
+          }
+        : {}),
     };
   }
   return safe;
