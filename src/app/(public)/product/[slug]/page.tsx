@@ -188,7 +188,7 @@ export default async function ProductDetailsPage({ params }: { params: Promise<{
               Explore More
             </Button>
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-4 md:gap-6 -mx-3.5 sm:mx-0">
             {related.map((item: any) => (
               <ProductCard key={item._id} product={item} style={settings?.uiTemplates?.productCard || 'v1'} />
             ))}

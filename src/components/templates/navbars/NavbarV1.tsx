@@ -637,9 +637,9 @@ export default function NavbarV1({ initialCategories = [], initialBrands = [] }:
             {/* Logo — Absolutely Centered (V1 style) */}
             <div className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center">
               <Logo
-                imageClassName="size-8"
-                textClassName="text-lg whitespace-nowrap"
-                sizes="32px"
+                imageClassName="size-6"
+                textClassName="text-sm sm:text-base whitespace-nowrap"
+                sizes="24px"
               />
             </div>
 

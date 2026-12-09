@@ -114,17 +114,21 @@ export default function LoginPage() {
   return (
     <main className="relative min-h-screen flex items-center justify-center bg-background p-4">
       <div className="flex flex-col p-6 md:p-8 bg-card border rounded-2xl shadow-sm w-full max-w-md">
-        <div className="flex justify-center mb-6">
-          <Logo />
+        <div className="flex justify-center mb-4">
+          <Logo
+            showText={false}
+            imageClassName="!size-16 sm:!size-20 rounded-full border border-border/60 shadow-md bg-card p-1.5 overflow-hidden"
+            sizes="80px"
+          />
         </div>
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
-          className="flex flex-1 items-center justify-center"
+          className="w-full flex items-center justify-center"
         >
-          <div className="w-full space-y-8">
+          <div className="w-full space-y-6">
             <div className="space-y-2 text-center">
               <h1 className="text-3xl font-bold tracking-tight">Welcome back</h1>
               <p className="text-sm text-muted-foreground">

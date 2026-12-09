@@ -670,16 +670,16 @@ export default function ShopClient({ initialProducts, initialCategories, initial
   );
 
   return (
-    <div className="container mx-auto px-4 md:px-0 py-10">
-      <div className="flex flex-col gap-8 md:flex-row">
+    <div className="container mx-auto px-[2px] md:px-0 py-4 md:py-10">
+      <div className="flex flex-col gap-4 md:gap-8 md:flex-row">
         {/* Desktop Sidebar */}
         <aside className="hidden w-64 shrink-0 md:block sticky top-20 self-start h-fit max-h-[calc(100vh-5.5rem)] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-muted-foreground/15 hover:scrollbar-thumb-muted-foreground/30 overscroll-contain">
           {renderSidebar()}
         </aside>
 
-        <div className="flex-1 space-y-6">
+        <div className="flex-1 space-y-4 md:space-y-6">
           {/* Top Bar */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b pb-6">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 border-b px-2 md:px-0 pb-4 md:pb-6">
             <div className="relative w-full sm:max-w-xs">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
@@ -924,7 +924,7 @@ export default function ShopClient({ initialProducts, initialCategories, initial
               <Button variant="outline" onClick={clearFilters}>Reset All Filters</Button>
             </div>
           ) : (
-            <div className="grid gap-2 grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid gap-1.5 sm:gap-4 lg:gap-6 grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {paginatedProducts.map((product) => (
                 <ProductCard key={product._id} product={product} style={cardStyle} />
               ))}

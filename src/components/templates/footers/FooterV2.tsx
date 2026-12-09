@@ -142,8 +142,8 @@ export default function FooterV2() {
 
           {/* Brand Essence */}
           <div className="lg:col-span-4 space-y-6 flex flex-col items-center lg:items-start">
-            <Link href="/" className="text-2xl md:text-3xl font-black tracking-tighter hover:scale-105 transition-all flex items-center gap-2 group text-foreground">
-              <Image src="/logo.webp" width={40} height={40} alt="Logo" className="object-contain" />
+            <Link href="/" className="text-lg md:text-3xl font-black tracking-tighter hover:scale-105 transition-all flex items-center gap-2 group text-foreground">
+              <Image src="/logo.webp" width={40} height={40} alt="Logo" className="size-7 md:size-10 object-contain" />
               {settings?.brandName || process.env.NEXT_PUBLIC_STORE_NAME || 'Store'}
             </Link>
             <p className="text-muted-foreground text-sm max-w-sm leading-relaxed font-medium">

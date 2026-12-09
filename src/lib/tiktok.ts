@@ -94,7 +94,7 @@ export const ttEvent = (
   if (typeof window !== "undefined" && window.ttq) {
     if (mappedEvent === "PageView") {
       if (!_skipBrowserPageCall && typeof window.ttq.page === "function") {
-        window.ttq.page();
+        window.ttq.page({ event_id: eventId });
       }
     } else if (typeof window.ttq.track === "function") {
       window.ttq.track(mappedEvent, ttBrowserPayload, { event_id: eventId });

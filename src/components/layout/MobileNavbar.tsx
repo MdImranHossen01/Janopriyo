@@ -34,7 +34,7 @@ export function MobileNavbar({ navItems, categories }: MobileNavbarProps) {
 
         {/* Center: Logo */}
         <div className="absolute left-1/2 -translate-x-1/2 flex items-center">
-          <Logo textClassName="text-base sm:text-lg whitespace-nowrap" />
+          <Logo textClassName="text-sm sm:text-base whitespace-nowrap" />
         </div>
         {/* Right: Theme Toggle Button */}
         <div className="flex items-center justify-end">

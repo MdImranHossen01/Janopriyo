@@ -26,7 +26,7 @@ export function Logo({ className, imageClassName, textClassName, showText = true
 
   return (
     <Link href={href} className={cn("flex items-center gap-2 group", className)} onClick={onClick}>
-      <div className={cn("relative flex items-center justify-center size-6 md:size-8 shrink-0", imageClassName)}>
+      <div className={cn("relative flex items-center justify-center size-5 md:size-8 shrink-0", imageClassName)}>
         <Image
           src={finalLogoUrl}
           alt={`${finalBrandName} Logo`}
@@ -39,7 +39,7 @@ export function Logo({ className, imageClassName, textClassName, showText = true
       </div>
       {showText && (
         <span className={cn(
-          "text-xl md:text-2xl uppercase text-foreground transition-colors group-hover:text-primary font-black tracking-tighter font-logo",
+          "text-base md:text-2xl uppercase text-foreground transition-colors group-hover:text-primary font-black tracking-tighter font-logo",
           textClassName
         )}>
           {children || finalBrandName}
