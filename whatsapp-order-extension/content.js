@@ -476,7 +476,7 @@
       "";
     const trackLink =
       order.shippingDetails?.trackingUrl ||
-      (storeUrl ? `${storeUrl}/track-order` : "");
+      (storeUrl ? `${storeUrl}/track-order${order?._id ? `?id=${encodeURIComponent(order._id)}` : ""}` : "");
     const invoiceLink = getOrderShareUrl(order);
 
     const lines = [
