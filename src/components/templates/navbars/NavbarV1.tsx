@@ -637,9 +637,9 @@ export default function NavbarV1({ initialCategories = [], initialBrands = [] }:
             {/* Logo — Absolutely Centered (V1 style) */}
             <div className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center">
               <Logo
-                imageClassName="size-6"
+                imageClassName={settings?.uiTemplates?.logoShape === 'rounded' ? "size-8" : "size-6"}
                 textClassName="text-sm sm:text-base whitespace-nowrap"
-                sizes="24px"
+                sizes={settings?.uiTemplates?.logoShape === 'rounded' ? "32px" : "24px"}
               />
             </div>
 
@@ -655,13 +655,13 @@ export default function NavbarV1({ initialCategories = [], initialBrands = [] }:
             <div className="hidden lg:flex items-center justify-between gap-4 xl:gap-6 w-full animate-in fade-in duration-200">
               {/* Left: Compact Logo Image */}
               <div className="flex items-center shrink-0">
-                <Link href="/" className="relative block w-[44px] h-[44px] xl:w-[48px] xl:h-[48px] transition-transform hover:scale-105">
+                <Link href="/" className={`relative block transition-transform hover:scale-105 ${settings?.uiTemplates?.logoShape === 'rounded' ? 'w-[48px] h-[48px] xl:w-[52px] xl:h-[52px] rounded-full overflow-hidden bg-background/95 ring-1 ring-border/30' : 'w-[44px] h-[44px] xl:w-[48px] xl:h-[48px]'}`}>
                   <Image
                     src={settings.logoUrl || "/logo.webp"}
                     alt={`${settings.brandName || process.env.NEXT_PUBLIC_STORE_NAME || "Store"} Logo`}
                     fill
-                    sizes="48px"
-                    className="object-contain"
+                    sizes="52px"
+                    className={settings?.uiTemplates?.logoShape === 'rounded' ? "object-cover rounded-full" : "object-contain"}
                     priority
                   />
                 </Link>
@@ -983,13 +983,13 @@ export default function NavbarV1({ initialCategories = [], initialBrands = [] }:
 
               {/* Logo Image Column */}
               <div className="flex items-center justify-center border-r border-border/10 pr-1.5 shrink-0">
-                <Link href="/" className="relative block w-[64px] h-[64px] transition-transform hover:scale-105">
+                <Link href="/" className={`relative block transition-transform hover:scale-105 ${settings?.uiTemplates?.logoShape === 'rounded' ? 'w-[70px] h-[70px] rounded-full overflow-hidden bg-background/95 ring-1 ring-border/30' : 'w-[64px] h-[64px]'}`}>
                   <Image
                     src={settings.logoUrl || "/logo.webp"}
                     alt={`${settings.brandName || process.env.NEXT_PUBLIC_STORE_NAME || "Store"} Logo`}
                     fill
-                    sizes="64px"
-                    className="object-contain"
+                    sizes="70px"
+                    className={settings?.uiTemplates?.logoShape === 'rounded' ? "object-cover rounded-full" : "object-contain"}
                     priority
                   />
                 </Link>

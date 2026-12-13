@@ -172,17 +172,18 @@ export async function POST(req: NextRequest) {
       'aiConfig',
       'searchConsoleMeta',
       'saasSubscription',
-      'superAdminNote'
+      'superAdminNote',
+      'vercelUsageConfig'
     ];
 
-    const canManageSystemFields = ['super_admin', 'admin'].includes((session.user as any).role);
+    const isSuperAdmin = (session.user as any).role === 'super_admin';
     const allowedBody: any = {};
 
     Object.keys(body).forEach((key) => {
       if (allowedFields.includes(key)) {
         allowedBody[key] = body[key];
       }
-      if (superAdminFields.includes(key) && canManageSystemFields) {
+      if (superAdminFields.includes(key) && isSuperAdmin) {
         allowedBody[key] = body[key];
       }
     });

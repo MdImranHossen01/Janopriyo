@@ -1,4 +1,7 @@
-﻿import React from 'react';
+"use client";
+
+import React from 'react';
+import { useSession } from 'next-auth/react';
 import { ShieldAlert, MessageCircle, Globe } from 'lucide-react';
 
 interface SubscriptionBlockerProps {
@@ -7,6 +10,8 @@ interface SubscriptionBlockerProps {
 }
 
 export default function SubscriptionBlocker({ brandName, expiryDate }: SubscriptionBlockerProps) {
+  const { data: session } = useSession();
+  if ((session?.user as any)?.role === 'super_admin') return null;
   return (
     <div className="fixed inset-0 z-[9999] bg-white flex items-center justify-center p-4 text-center">
       <div className="max-w-md w-full space-y-8 animate-in fade-in zoom-in duration-500">
@@ -41,7 +46,7 @@ export default function SubscriptionBlocker({ brandName, expiryDate }: Subscript
 
         <div className="pt-4">
           <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">
-            Infrastructure Powered by SaaS Platform
+            Infrastructure Powered by {process.env.NEXT_PUBLIC_STORE_NAME || 'Store'} SaaS Platform
           </p>
         </div>
       </div>

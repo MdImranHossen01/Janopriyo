@@ -15,24 +15,33 @@ interface LogoProps {
   sizes?: string;
   src?: string;
   href?: string;
+  forceRounded?: boolean;
   children?: React.ReactNode;
 }
 
-export function Logo({ className, imageClassName, textClassName, showText = true, onClick, sizes, src, href = "/", children }: LogoProps) {
-  const { brandName, logoUrl } = useSettings();
+export function Logo({ className, imageClassName, textClassName, showText = true, onClick, sizes, src, href = "/", forceRounded = false, children }: LogoProps) {
+  const { brandName, logoUrl, uiTemplates } = useSettings();
 
   const finalBrandName = brandName || process.env.NEXT_PUBLIC_STORE_NAME || "Store";
   const finalLogoUrl = src || logoUrl || "/logo.webp";
+  const isRounded = forceRounded || uiTemplates?.logoShape === 'rounded';
 
   return (
     <Link href={href} className={cn("flex items-center gap-2 group", className)} onClick={onClick}>
-      <div className={cn("relative flex items-center justify-center size-5 md:size-8 shrink-0", imageClassName)}>
+      <div
+        className={cn(
+          "relative flex items-center justify-center overflow-hidden transition-transform group-hover:scale-110 shrink-0",
+          isRounded ? "size-7 md:size-11" : "size-5 md:size-8",
+          imageClassName,
+          isRounded && "rounded-full bg-background/95 ring-1 ring-border/30"
+        )}
+      >
         <Image
           src={finalLogoUrl}
           alt={`${finalBrandName} Logo`}
           fill
-          sizes={sizes || "(max-width: 768px) 24px, 32px"}
-          className="object-contain"
+          sizes={sizes || (isRounded ? "(max-width: 768px) 36px, 44px" : "(max-width: 768px) 24px, 32px")}
+          className={isRounded ? "object-cover rounded-full" : "object-contain"}
           quality={80}
           priority
         />

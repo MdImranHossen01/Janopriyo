@@ -3,7 +3,7 @@ import { revalidateTag, revalidatePath } from 'next/cache';
 import connectToDatabase from '@/lib/db';
 import Category from '@/models/Category';
 import { auth } from '@/auth';
-import { purgeCloudflareCache } from '@/lib/cloudflareCache';
+import { purgePathsForOrigins, getMotherOrigins } from '@/lib/cloudflareCache';
 
 // GET all categories
 export async function GET() {
@@ -53,7 +53,8 @@ export async function POST(req: NextRequest) {
 
     revalidateTag('categories', 'max');
     revalidatePath('/');
-    await purgeCloudflareCache().catch(() => {});
+    revalidatePath('/shop', 'page');
+    await purgePathsForOrigins(getMotherOrigins(), ['/', '/shop']).catch(() => {});
 
     return NextResponse.json(newCategory, { status: 201 });
   } catch (error) {

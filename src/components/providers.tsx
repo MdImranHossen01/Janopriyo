@@ -20,7 +20,7 @@ const CATS_CACHE_KEY = '__jp_cats_cache_v1__';
 const BRANDS_CACHE_KEY = '__jp_brands_cache_v1__';
 const AUTH_HINT_KEY = '__jp_has_auth_hint__';
 const AUTH_HINT_COOKIE = 'jp_has_auth=1';
-const SESSION_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes shared across all tabs
+const SESSION_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours shared across all tabs
 const CATALOG_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes for navbar categories/brands
 
 function hasAuthHint(): boolean {

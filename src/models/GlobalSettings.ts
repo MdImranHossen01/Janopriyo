@@ -122,10 +122,17 @@ export interface IGlobalSettings extends Document {
     theme?: string;
     logoFont?: string;
     bodyFont?: string;
+    logoShape?: 'square' | 'rounded';
   };
   saasSubscription?: {
     expiryDate: Date;
     status: 'Active' | 'Expired' | 'Suspended';
+  };
+  vercelUsageConfig?: {
+    showToAdmin?: boolean;
+    monthlyLimitUsd?: number;
+    cachedSnapshot?: any;
+    cachedAt?: Date;
   };
   footerNavigation?: {
     label: string;
@@ -183,6 +190,12 @@ const GlobalSettingsSchema: Schema<IGlobalSettings> = new Schema(
     saasSubscription: {
       expiryDate: { type: Date, index: true },
       status: { type: String, enum: ['Active', 'Expired', 'Suspended'], default: 'Active' },
+    },
+    vercelUsageConfig: {
+      showToAdmin: { type: Boolean, default: false },
+      monthlyLimitUsd: { type: Number, default: 4 },
+      cachedSnapshot: { type: Schema.Types.Mixed },
+      cachedAt: { type: Date },
     },
     footerNavigation: [
       {

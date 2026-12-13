@@ -23,6 +23,7 @@ interface SettingsContextType {
     theme?: string;
     logoFont?: string;
     bodyFont?: string;
+    logoShape?: 'square' | 'rounded';
   };
   aiConfig?: {
     geminiApiKey?: string;
@@ -43,6 +44,10 @@ interface SettingsContextType {
     email?: string;
     phone?: string;
     address?: string;
+  };
+  vercelUsageConfig?: {
+    showToAdmin?: boolean;
+    monthlyLimitUsd?: number;
   };
 }
 

@@ -355,6 +355,11 @@ const data = {
           icon: Mail,
         },
         {
+          title: "Cloud Usage",
+          url: "/admin/cloud-usage",
+          requiresVercelUsage: true,
+        },
+        {
           title: "Infrastructure & Marketing",
           url: "/admin/system-design",
           superOnly: true
@@ -508,12 +513,14 @@ function NavMain({
   items,
   pathname,
   searchParams,
-  role
+  role,
+  showVercelUsage,
 }: {
   items: typeof data.navMain;
   pathname: string;
   searchParams: ReturnType<typeof useSearchParams> | null;
   role?: string;
+  showVercelUsage?: boolean;
 }) {
   const { setOpenMobile, isMobile } = useSidebar()
 
@@ -543,7 +550,8 @@ function NavMain({
   const filteredItems = items.map(item => ({
     ...item,
     items: item.items.filter((subItem: any) => {
-      if (subItem.superOnly && role !== 'super_admin' && role !== 'admin') return false;
+      if (subItem.superOnly && role !== 'super_admin') return false;
+      if (subItem.requiresVercelUsage && !showVercelUsage) return false;
       if (isLimitedStaff) {
         return allowedPrefixes.some(prefix => subItem.url === prefix || subItem.url.startsWith(prefix + "/") || subItem.url.startsWith(prefix + "?"));
       }
@@ -577,22 +585,49 @@ function NavMain({
 function NavMainWithSearchParams({
   items,
   pathname,
-  role
+  role,
+  showVercelUsage,
 }: {
   items: typeof data.navMain;
   pathname: string;
   role?: string;
+  showVercelUsage?: boolean;
 }) {
   const searchParams = useSearchParams();
-  return <NavMain items={items} pathname={pathname} searchParams={searchParams} role={role} />;
+  return <NavMain items={items} pathname={pathname} searchParams={searchParams} role={role} showVercelUsage={showVercelUsage} />;
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname()
   const { data: session } = useSession()
-  const { brandName } = useSettings()
+  const settings = useSettings()
+  const { brandName } = settings
   const role = (session?.user as any)?.role
   const user = session?.user
+  const [showVercelUsage, setShowVercelUsage] = React.useState<boolean>(
+    Boolean(settings?.vercelUsageConfig?.showToAdmin)
+  )
+
+  React.useEffect(() => {
+    setShowVercelUsage(Boolean(settings?.vercelUsageConfig?.showToAdmin))
+  }, [settings?.vercelUsageConfig?.showToAdmin])
+
+  React.useEffect(() => {
+    const syncUsageVisibility = async () => {
+      try {
+        const res = await fetch('/api/settings', { cache: 'no-store' })
+        if (res.ok) {
+          const d = await res.json()
+          setShowVercelUsage(Boolean(d?.vercelUsageConfig?.showToAdmin))
+        }
+      } catch {
+        // Ignore transient errors
+      }
+    }
+    syncUsageVisibility()
+    window.addEventListener('settings-updated', syncUsageVisibility)
+    return () => window.removeEventListener('settings-updated', syncUsageVisibility)
+  }, [])
 
   const rawBrand = (brandName || process.env.NEXT_PUBLIC_STORE_NAME || "SWAPNOBAZ").trim()
   const upperBrand = rawBrand.toUpperCase()
@@ -612,7 +647,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <Logo
           href="/"
           className="flex items-center justify-center gap-2.5 w-full mx-auto"
-          imageClassName="!size-8 shrink-0 rounded-md"
+          imageClassName={settings?.uiTemplates?.logoShape === 'rounded' ? "!size-9 shrink-0" : "!size-8 shrink-0 rounded-md"}
           textClassName="!text-lg md:!text-xl font-black tracking-tight font-logo truncate max-w-[190px] group-data-[collapsible=icon]:hidden"
         >
           {brandDisplay}
@@ -620,8 +655,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
 
       <SidebarContent className="gap-0 bg-[#0a152e] scrollbar-thin scrollbar-thumb-slate-800">
-        <React.Suspense fallback={<NavMain items={data.navMain} pathname={pathname} searchParams={null} role={role} />}>
-          <NavMainWithSearchParams items={data.navMain} pathname={pathname} role={role} />
+        <React.Suspense fallback={<NavMain items={data.navMain} pathname={pathname} searchParams={null} role={role} showVercelUsage={showVercelUsage} />}>
+          <NavMainWithSearchParams items={data.navMain} pathname={pathname} role={role} showVercelUsage={showVercelUsage} />
         </React.Suspense>
       </SidebarContent>
 

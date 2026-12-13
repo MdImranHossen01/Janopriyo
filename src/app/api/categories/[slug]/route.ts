@@ -6,7 +6,7 @@ import connectToDatabase from '@/lib/db';
 import Category from '@/models/Category';
 import Product from '@/models/Product';
 import { auth } from '@/auth';
-import { purgeCloudflareCache } from '@/lib/cloudflareCache';
+import { purgePathsForOrigins, getMotherOrigins } from '@/lib/cloudflareCache';
 
 // GET a single category
 export async function GET(
@@ -74,7 +74,8 @@ export async function PUT(
 
     await revalidateTag('categories', 'max');
     revalidatePath('/');
-    await purgeCloudflareCache().catch(() => {});
+    revalidatePath('/shop', 'page');
+    await purgePathsForOrigins(getMotherOrigins(), ['/', '/shop']).catch(() => {});
 
     return NextResponse.json(updatedCategory);
   } catch (error) {
@@ -129,7 +130,8 @@ export async function DELETE(
       try {
         await revalidateTag('categories', 'max');
         revalidatePath('/');
-        await purgeCloudflareCache().catch(() => {});
+        revalidatePath('/shop', 'page');
+        await purgePathsForOrigins(getMotherOrigins(), ['/', '/shop']).catch(() => {});
       } catch (e) {
         console.error('Revalidation error:', e);
       }

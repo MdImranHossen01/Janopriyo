@@ -264,7 +264,7 @@ const authProxy = auth(async (req) => {
     }
 
     // /admin/system-design for super_admin and admin
-    if (nextUrl.pathname.startsWith("/admin/system-design") && role !== "super_admin" && role !== "admin") {
+    if (nextUrl.pathname.startsWith("/admin/system-design") && role !== "super_admin") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/dashboard"));
     }
   }
