@@ -49,6 +49,8 @@ export function ComboForm({ initialData, isEdit = false }: ComboFormProps) {
   const [slug, setSlug] = useState(initialData?.slug || '');
   const [subtitle, setSubtitle] = useState(initialData?.subtitle || '');
   const [description, setDescription] = useState(initialData?.description || '');
+  const [metaTitle, setMetaTitle] = useState(initialData?.metaTitle || '');
+  const [metaDescription, setMetaDescription] = useState(initialData?.metaDescription || '');
   const [comboPrice, setComboPrice] = useState(
     initialData?.comboPrice !== undefined ? String(initialData.comboPrice) : ''
   );
@@ -164,6 +166,8 @@ export function ComboForm({ initialData, isEdit = false }: ComboFormProps) {
         slug: slug.trim() || generateComboSlug(name),
         subtitle: subtitle.trim(),
         description: description.trim(),
+        metaTitle: metaTitle.trim(),
+        metaDescription: metaDescription.trim(),
         comboPrice: Number(comboPrice),
         compareAtPrice: compareAtPrice.trim() ? Number(compareAtPrice) : '',
         requiredQuantity: qty,
@@ -297,6 +301,34 @@ export function ComboForm({ initialData, isEdit = false }: ComboFormProps) {
                   onChange={(e) => setHighlightsText(e.target.value)}
                   placeholder="100% Export Quality"
                 />
+              </div>
+
+              <div className="pt-2 border-t border-border/60 space-y-4">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">SEO Metadata (Optional)</p>
+                  <p className="text-xs text-muted-foreground">
+                    Leave blank to auto-generate from combo title and subtitle.
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="combo-meta-title">Meta Title</Label>
+                  <Input
+                    id="combo-meta-title"
+                    placeholder="e.g. 5 Piece Polo Shirt Combo Offer | Special Price"
+                    value={metaTitle}
+                    onChange={(e) => setMetaTitle(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="combo-meta-description">Meta Description</Label>
+                  <Textarea
+                    id="combo-meta-description"
+                    rows={2}
+                    placeholder="SEO summary for Google search and social sharing..."
+                    value={metaDescription}
+                    onChange={(e) => setMetaDescription(e.target.value)}
+                  />
+                </div>
               </div>
             </CardContent>
           </Card>

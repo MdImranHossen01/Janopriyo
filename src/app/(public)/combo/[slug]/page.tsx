@@ -21,14 +21,18 @@ export async function generateMetadata({
     return { title: `Combo Not Found | ${brandName}` };
   }
 
+  const seoTitle = combo.metaTitle?.trim() || `${combo.name} | ${brandName}`;
+  const seoDescription =
+    combo.metaDescription?.trim() ||
+    combo.subtitle ||
+    `Pick any ${combo.requiredQuantity} products for ৳${combo.comboPrice} at ${brandName}.`;
+
   return {
-    title: `${combo.name} | ${brandName}`,
-    description:
-      combo.subtitle ||
-      `Pick any ${combo.requiredQuantity} products for ৳${combo.comboPrice} at ${brandName}.`,
+    title: seoTitle,
+    description: seoDescription,
     openGraph: {
-      title: combo.name,
-      description: combo.subtitle || `Pick any ${combo.requiredQuantity} products for ৳${combo.comboPrice}.`,
+      title: combo.metaTitle?.trim() || combo.name,
+      description: seoDescription,
       images: combo.bannerImage || combo.cardImage ? [combo.bannerImage || combo.cardImage] : [],
     },
   };

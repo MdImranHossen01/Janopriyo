@@ -19,6 +19,8 @@ export interface IComboOffer extends Document {
   deliveryChargeInsideDhaka: number;
   deliveryChargeOutsideDhaka: number;
   highlights: string[];
+  metaTitle?: string;
+  metaDescription?: string;
   isActive: boolean;
   displayOrder: number;
   createdAt: Date;
@@ -64,6 +66,8 @@ const ComboOfferSchema: Schema<IComboOffer> = new Schema(
     deliveryChargeInsideDhaka: { type: Number, default: 60, min: 0 },
     deliveryChargeOutsideDhaka: { type: Number, default: 120, min: 0 },
     highlights: [{ type: String, trim: true }],
+    metaTitle: { type: String, trim: true, default: '' },
+    metaDescription: { type: String, trim: true, default: '' },
     isActive: { type: Boolean, default: true, index: true },
     displayOrder: { type: Number, default: 0 },
   },

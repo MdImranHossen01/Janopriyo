@@ -119,6 +119,8 @@ export async function PUT(
     if (Array.isArray(body.highlights)) {
       existing.highlights = body.highlights.map((h: any) => String(h || '').trim()).filter(Boolean);
     }
+    if (body.metaTitle !== undefined) existing.metaTitle = String(body.metaTitle || '').trim();
+    if (body.metaDescription !== undefined) existing.metaDescription = String(body.metaDescription || '').trim();
     if (body.isActive !== undefined) existing.isActive = Boolean(body.isActive);
     if (body.displayOrder !== undefined) existing.displayOrder = Number(body.displayOrder) || 0;
 

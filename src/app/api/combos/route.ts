@@ -104,6 +104,8 @@ export async function POST(req: NextRequest) {
       highlights: Array.isArray(body.highlights)
         ? body.highlights.map((h: any) => String(h || '').trim()).filter(Boolean)
         : [],
+      metaTitle: String(body.metaTitle || '').trim(),
+      metaDescription: String(body.metaDescription || '').trim(),
       isActive: body.isActive !== false,
       displayOrder: Number(body.displayOrder) || 0,
     });
