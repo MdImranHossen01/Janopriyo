@@ -96,6 +96,10 @@ const data = {
           title: "Brands",
           url: "/admin/brands",
         },
+        {
+          title: "Combo",
+          url: "/admin/combos",
+        },
       ],
     },
     {
@@ -530,6 +534,7 @@ function NavMain({
     "/admin/products",
     "/admin/categories",
     "/admin/brands",
+    "/admin/combos",
     "/admin/upcoming-expiry",
     "/admin/low-stock",
     "/admin/orders",

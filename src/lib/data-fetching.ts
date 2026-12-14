@@ -9,6 +9,8 @@ import Blog from '@/models/Blog';
 import FAQ from '@/models/FAQ';
 import GlobalSettings from '@/models/GlobalSettings';
 import Coupon from '@/models/Coupon';
+import ComboOffer from '@/models/ComboOffer';
+import { isProductAvailableForCombo, getProductRegularUnitPrice } from './combo-utils';
 import Order from '@/models/Order';
 
 import Brand from '@/models/Brand';
@@ -73,6 +75,7 @@ export const CACHE_TAGS = {
   faqs: 'faqs',
   settings: 'settings',
   coupons: 'coupons',
+  combos: 'combos',
   resellerProgram: 'reseller-program',
 };
 
@@ -516,4 +519,87 @@ export const getCachedResellerProgram = () => {
   )();
 };
 
+// --- COMBO OFFERS (MOTHER STORE ONLY) ---
 
+function formatPublicCombo(combo: any) {
+  if (!combo) return null;
+  const rawProducts = Array.isArray(combo.products) ? combo.products : [];
+  const inStockProducts = rawProducts
+    .filter((p: any) => p && typeof p === 'object' && isProductAvailableForCombo(p))
+    .map((p: any) => sanitizeProductPrices({ ...p }));
+
+  let estimatedRegularPrice = Number(combo.compareAtPrice) || 0;
+  if (estimatedRegularPrice <= 0 && inStockProducts.length > 0) {
+    const prices = inStockProducts
+      .map((p: any) => getProductRegularUnitPrice(p))
+      .filter((n: number) => n > 0);
+    if (prices.length > 0) {
+      const avgPrice = prices.reduce((a: number, b: number) => a + b, 0) / prices.length;
+      estimatedRegularPrice = Math.round(avgPrice * (Number(combo.requiredQuantity) || 1));
+    }
+  }
+
+  const fallbackCardImage =
+    combo.cardImage ||
+    inStockProducts[0]?.images?.[0] ||
+    rawProducts[0]?.images?.[0] ||
+    '';
+
+  return {
+    ...combo,
+    cardImage: fallbackCardImage,
+    products: inStockProducts,
+    inStockProductCount: inStockProducts.length,
+    totalProductCount: rawProducts.length,
+    estimatedRegularPrice,
+  };
+}
+
+export const getCachedCombos = (limit = 50) => {
+  return unstable_cache(
+    async () => {
+      await connectToDatabase();
+      if (!Product) {}
+      const combos = await ComboOffer.find({ isActive: true })
+        .populate({
+          path: 'products',
+          select: 'name slug price salePrice stock sku images variants isPublished',
+        })
+        .sort({ displayOrder: 1, createdAt: -1 })
+        .limit(limit)
+        .lean();
+
+      return serialize(combos)
+        .map(formatPublicCombo)
+        .filter((cb: any) => cb && cb.inStockProductCount > 0);
+    },
+    ['combos-list-v1', limit.toString()],
+    { revalidate: 31536000, tags: [CACHE_TAGS.combos] }
+  )();
+};
+
+export const getCachedComboBySlug = (slug: string) => {
+  return unstable_cache(
+    async () => {
+      await connectToDatabase();
+      if (!Product) {}
+      const decodedSlug = decodeURIComponent(slug).trim().toLowerCase();
+      const isObjId = /^[0-9a-fA-F]{24}$/.test(decodedSlug);
+      const query = isObjId
+        ? { $or: [{ slug: decodedSlug }, { _id: decodedSlug }] }
+        : { $or: [{ slug: decodedSlug }, { slug }] };
+
+      const combo = await ComboOffer.findOne({ ...query, isActive: true })
+        .populate({
+          path: 'products',
+          select: 'name slug price salePrice stock sku images variants isPublished',
+        })
+        .lean();
+
+      if (!combo) return null;
+      return formatPublicCombo(serialize(combo));
+    },
+    ['combo-detail-v1', slug],
+    { revalidate: 31536000, tags: [CACHE_TAGS.combos] }
+  )();
+};

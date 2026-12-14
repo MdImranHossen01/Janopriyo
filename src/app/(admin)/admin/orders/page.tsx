@@ -1219,6 +1219,11 @@ function OrdersContent() {
                           ) : order.isRepeat ? (
                             <Badge className="bg-yellow-500 text-black hover:bg-yellow-600 border-none text-[10px] px-1.5 py-0.5 h-5 font-bold">Repeat</Badge>
                           ) : null}
+                          {order.isComboOrder && (
+                            <Badge className="bg-primary text-primary-foreground border-none text-[10px] px-1.5 py-0.5 h-5 font-bold" title={order.comboName || 'Combo Offer'}>
+                              Combo
+                            </Badge>
+                          )}
                         </div>
                         
                         <div className="flex flex-col text-xs text-slate-700 dark:text-zinc-300 mt-1 space-y-1">
@@ -1525,6 +1530,11 @@ function OrdersContent() {
                       )}
                       {order.isRepeat && (
                         <Badge className="bg-yellow-500 text-black text-[9px] px-1 py-0 h-4">Repeat</Badge>
+                      )}
+                      {order.isComboOrder && (
+                        <Badge className="bg-primary text-primary-foreground text-[9px] px-1.5 py-0 h-4 font-bold" title={order.comboName || 'Combo Offer'}>
+                          Combo
+                        </Badge>
                       )}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">

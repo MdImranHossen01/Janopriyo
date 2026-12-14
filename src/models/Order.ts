@@ -41,6 +41,10 @@ export interface IOrder extends Document {
   earnedRewardAmount?: number;
   couponCode?: string;
   couponDiscountAmount?: number;
+  isComboOrder?: boolean;
+  comboOfferId?: mongoose.Types.ObjectId;
+  comboName?: string;
+  comboDiscountAmount?: number;
   isRewarded?: boolean;
   resellerId?: mongoose.Types.ObjectId;
   orderSource?: 'mother' | 'reseller_storefront';
@@ -138,6 +142,10 @@ const OrderSchema: Schema<IOrder> = new Schema(
     earnedRewardAmount: { type: Number, default: 0, min: 0 },
     couponCode: { type: String },
     couponDiscountAmount: { type: Number, default: 0, min: 0 },
+    isComboOrder: { type: Boolean, default: false, index: true },
+    comboOfferId: { type: Schema.Types.ObjectId, ref: 'ComboOffer' },
+    comboName: { type: String, trim: true },
+    comboDiscountAmount: { type: Number, default: 0, min: 0 },
     isRewarded: { type: Boolean, default: false },
     resellerId: { type: Schema.Types.ObjectId, ref: 'Reseller', default: null, index: true },
     orderSource: { type: String, enum: ['mother', 'reseller_storefront'], default: 'mother', index: true },

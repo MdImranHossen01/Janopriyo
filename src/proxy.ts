@@ -239,6 +239,7 @@ const authProxy = auth(async (req) => {
         "/admin/products",
         "/admin/categories",
         "/admin/brands",
+        "/admin/combos",
         "/admin/upcoming-expiry",
         "/admin/low-stock",
         "/admin/orders",

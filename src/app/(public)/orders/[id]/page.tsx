@@ -145,6 +145,7 @@ function PublicOrderInvoiceContent({ id }: { id: string }) {
   );
   const deliveryCharge = Number(order.deliveryCharge) || 0;
   const couponDiscount = Number(order.couponDiscountAmount) || 0;
+  const comboDiscount = Number(order.comboDiscountAmount) || 0;
   const walletUsed = Number(order.walletAmountUsed) || 0;
   const totalAmount = Number(order.totalAmount) || 0;
   const paidAmount =
@@ -233,6 +234,11 @@ function PublicOrderInvoiceContent({ id }: { id: string }) {
                   })}
                 </div>
                 <div className="flex flex-wrap sm:justify-end gap-1.5 pt-0.5">
+                  {order.isComboOrder && (
+                    <Badge variant="outline" className="text-xs font-bold border-primary text-primary">
+                      Combo Offer
+                    </Badge>
+                  )}
                   <Badge variant="secondary" className="text-xs font-bold">
                     {order.status}
                   </Badge>
@@ -348,6 +354,12 @@ function PublicOrderInvoiceContent({ id }: { id: string }) {
                     {deliveryCharge > 0 ? `৳${deliveryCharge.toLocaleString()}` : 'Free'}
                   </span>
                 </div>
+                {comboDiscount > 0 && (
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Combo Discount</span>
+                    <span className="font-medium text-primary">-৳{Math.round(comboDiscount).toLocaleString()}</span>
+                  </div>
+                )}
                 {couponDiscount > 0 && (
                   <div className="flex justify-between text-muted-foreground">
                     <span>Discount {order.couponCode ? `(${order.couponCode})` : ''}</span>

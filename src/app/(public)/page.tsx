@@ -25,7 +25,9 @@ import {
   getCachedSettings,
   getCachedCategories,
   getCachedResellerProgram,
+  getCachedCombos,
 } from '@/lib/data-fetching';
+import { ComboCarouselSection } from '@/components/storefront/ComboCarouselSection';
 import { generateOrganizationSchema } from '@/lib/seo';
 
 const sanitizeForScript = (json: any) => {
@@ -82,11 +84,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Home() {
   // Only fetch above-the-fold critical data upfront.
   // All other sections stream in independently via Suspense.
-  const [banners, settings, categories, resellerProgramData] = await Promise.all([
+  const [banners, settings, categories, resellerProgramData, combos] = await Promise.all([
     getCachedBanners(),
     getCachedSettings(),
     getCachedCategories(),
     getCachedResellerProgram(),
+    getCachedCombos(12),
   ]);
 
   const ui = {
@@ -156,6 +159,10 @@ export default async function Home() {
               {/* 2. Categories Showcase */}
               <StreamedCategoryShowcase style={ui.categories} />
 
+              {combos && combos.length > 0 && (
+                <ComboCarouselSection combos={combos} />
+              )}
+
               {/* 3. New Arrivals */}
               <StreamedNewArrivals cardStyle={ui.productCard} layout={ui.layout} />
 
@@ -192,6 +199,10 @@ export default async function Home() {
 
           {/* 2. Categories Showcase */}
           <StreamedCategoryShowcase style={ui.categories} />
+
+              {combos && combos.length > 0 && (
+                <ComboCarouselSection combos={combos} />
+              )}
 
           {/* 3. New Arrivals */}
           <StreamedNewArrivals cardStyle={ui.productCard} layout={ui.layout} />

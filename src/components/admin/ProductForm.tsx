@@ -380,6 +380,159 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
     });
   };
 
+  const parseCommaTokens = (raw: string): string[] => {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    String(raw || '')
+      .split(/[,،]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .forEach((token) => {
+        const key = token.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          result.push(token);
+        }
+      });
+    return result;
+  };
+
+  const expandCommaSizesList = (sizesList: any[]) => {
+    const result: any[] = [];
+    const seenSizes = new Set<string>();
+    let expandedCount = 0;
+
+    for (const sz of sizesList || []) {
+      const tokens = parseCommaTokens(sz?.size || '');
+      if (tokens.length > 1) {
+        tokens.forEach((token, idx) => {
+          const key = token.toLowerCase();
+          if (seenSizes.has(key)) return;
+          seenSizes.add(key);
+          if (idx > 0) expandedCount++;
+          result.push({
+            ...sz,
+            size: token,
+            sku: idx === 0 ? (sz.sku || '') : '',
+            barcode: idx === 0 ? (sz.barcode || '') : '',
+          });
+        });
+      } else {
+        const single = tokens[0] || '';
+        const key = single.toLowerCase();
+        if (single && seenSizes.has(key)) continue;
+        if (single) seenSizes.add(key);
+        result.push({
+          ...sz,
+          size: single,
+        });
+      }
+    }
+
+    return { sizes: result, expandedCount };
+  };
+
+  const refreshGeneratedVariantSkus = () => {
+    const baseSku = form.getValues('sku') || generateBaseSku();
+    const variantsList = form.getValues('variants') || [];
+    const hasColorVariant = variantsList.length > 1 || variantsList.some((v: any) => Boolean(v?.color?.trim()));
+    variantsList.forEach((v: any, cIdx: number) => {
+      (v?.sizes || []).forEach((sz: any, sIdx: number) => {
+        const currentSku = String(sz?.sku || '').trim();
+        if (!currentSku || currentSku.startsWith(`${baseSku}-`)) {
+          const nextSku = getComputedVariantSku(baseSku, cIdx, sIdx, hasColorVariant);
+          if (currentSku !== nextSku) {
+            form.setValue(`variants.${cIdx}.sizes.${sIdx}.sku` as any, nextSku, { shouldDirty: true });
+          }
+        }
+      });
+    });
+  };
+
+  const handleGenerateColorVariants = (colorIndex: number) => {
+    const allVariants = form.getValues('variants') || [];
+    const sourceVariant = allVariants[colorIndex];
+    if (!sourceVariant) return;
+
+    const colorTokens = parseCommaTokens(sourceVariant.color || '');
+    const { sizes: expandedSizes, expandedCount: expandedSizesCount } = expandCommaSizesList(
+      sourceVariant.sizes || []
+    );
+
+    if (colorTokens.length <= 1) {
+      if (expandedSizesCount > 0) {
+        form.setValue(`variants.${colorIndex}.sizes` as any, expandedSizes, { shouldDirty: true });
+        setTimeout(refreshGeneratedVariantSkus, 0);
+        toast.success(`Generated ${expandedSizes.length} size variants!`);
+      } else {
+        toast.info('Type multiple colors separated by commas (e.g. Red, Green, Yellow) then click Generate.');
+      }
+      return;
+    }
+
+    const existingColorKeys = new Set(
+      allVariants
+        .map((v: any, idx: number) => (idx === colorIndex ? '' : String(v?.color || '').trim().toLowerCase()))
+        .filter(Boolean)
+    );
+
+    const firstColor = colorTokens[0];
+    const sourceImages = Array.isArray(sourceVariant.images) ? [...sourceVariant.images] : [];
+
+    form.setValue(`variants.${colorIndex}.color` as any, firstColor, { shouldDirty: true, shouldValidate: true });
+    form.setValue(`variants.${colorIndex}.sizes` as any, expandedSizes, { shouldDirty: true });
+
+    let addedColors = 0;
+    for (const nextColor of colorTokens.slice(1)) {
+      if (existingColorKeys.has(nextColor.toLowerCase())) continue;
+      existingColorKeys.add(nextColor.toLowerCase());
+      addedColors++;
+
+      appendVariant({
+        color: nextColor,
+        images: [...sourceImages],
+        sizes: expandedSizes.map((sz: any) => ({
+          ...sz,
+          sku: '',
+          barcode: '',
+        })),
+      });
+    }
+
+    setTimeout(refreshGeneratedVariantSkus, 0);
+
+    const totalColors = 1 + addedColors;
+    toast.success(
+      `Generated ${totalColors} color variant${totalColors > 1 ? 's' : ''} (${expandedSizes.length} size${expandedSizes.length > 1 ? 's' : ''} each)!`
+    );
+  };
+
+  const handleGenerateSizeVariants = (colorIndex: number, sizeIndex: number) => {
+    const currentColorVal = form.getValues(`variants.${colorIndex}.color` as any) || '';
+    const colorTokens = parseCommaTokens(currentColorVal);
+
+    if (colorTokens.length > 1) {
+      handleGenerateColorVariants(colorIndex);
+      return;
+    }
+
+    const currentSizes = form.getValues(`variants.${colorIndex}.sizes` as any) || [];
+    const targetSize = currentSizes[sizeIndex];
+    if (!targetSize) return;
+
+    const sizeTokens = parseCommaTokens(targetSize.size || '');
+    if (sizeTokens.length <= 1) {
+      toast.info('Type multiple sizes separated by commas (e.g. M, L, XL, XXL) then click Generate.');
+      return;
+    }
+
+    const { sizes: expandedSizes } = expandCommaSizesList(currentSizes);
+    form.setValue(`variants.${colorIndex}.sizes` as any, expandedSizes, { shouldDirty: true });
+
+    setTimeout(refreshGeneratedVariantSkus, 0);
+    toast.success(`Generated ${sizeTokens.length} size variants!`);
+  };
+
   const handleAddSize = (colorIndex: number) => {
     const currentSizes = form.getValues(`variants.${colorIndex}.sizes`) || [];
     const nextSizeIndex = currentSizes.length;
@@ -1205,11 +1358,23 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
                             <Label className="text-sm font-bold">
                               Color Name <span className="text-xs font-normal text-muted-foreground">(Leave blank if no color variant)</span>
                             </Label>
-                            <Input
-                              {...form.register(`variants.${colorIndex}.color` as const)}
-                              placeholder="e.g. Yellow"
-                              className="h-10 bg-background"
-                            />
+                            <div className="flex items-center gap-2">
+                              <Input
+                                {...form.register(`variants.${colorIndex}.color` as const)}
+                                placeholder="e.g. Red, Green, Yellow"
+                                className="h-10 bg-background flex-1"
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={(form.watch(`variants.${colorIndex}.color`) || '').includes(',') ? 'default' : 'outline'}
+                                onClick={() => handleGenerateColorVariants(colorIndex)}
+                                className="h-10 px-3 text-xs font-bold shrink-0"
+                                title="Split comma-separated colors (and sizes) into separate variants"
+                              >
+                                Generate
+                              </Button>
+                            </div>
                           </div>
 
                           {/* Images Upload */}
@@ -1292,11 +1457,23 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
                                   <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-2">
                                     <div>
                                       <Label className="text-xs font-medium text-muted-foreground">Size</Label>
-                                      <Input
-                                        {...form.register(`variants.${colorIndex}.sizes.${sizeIndex}.size` as const)}
-                                        placeholder="e.g. XL"
-                                        className="h-9 mt-1"
-                                      />
+                                      <div className="flex items-center gap-1.5 mt-1">
+                                        <Input
+                                          {...form.register(`variants.${colorIndex}.sizes.${sizeIndex}.size` as const)}
+                                          placeholder="e.g. M, L, XL"
+                                          className="h-9 flex-1"
+                                        />
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant={(form.watch(`variants.${colorIndex}.sizes.${sizeIndex}.size`) || '').includes(',') ? 'default' : 'outline'}
+                                          onClick={() => handleGenerateSizeVariants(colorIndex, sizeIndex)}
+                                          className="h-9 px-2.5 text-[11px] font-bold shrink-0"
+                                          title="Split comma-separated sizes into separate rows"
+                                        >
+                                          Generate
+                                        </Button>
+                                      </div>
                                     </div>
                                     <div>
                                       <Label className="text-xs font-medium text-muted-foreground">

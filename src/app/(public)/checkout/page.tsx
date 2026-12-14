@@ -26,10 +26,16 @@ import { Loader2, CreditCard, Truck, ShoppingBag, CheckCircle2, Plus, Minus, X, 
 import { toast } from 'sonner';
 import Swal from 'sweetalert2';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 
 import { fbEvent } from '@/lib/fpixel';
 import { ttEvent } from '@/lib/tiktok';
 import { normalizePhoneNumber } from '@/lib/utils';
+import {
+  COMBO_CHECKOUT_STORAGE_KEY,
+  ComboCheckoutPayload,
+  computeComboDeliveryCharge,
+} from '@/lib/combo-utils';
 
 
 
@@ -61,7 +67,9 @@ type CheckoutValues = z.infer<typeof checkoutSchema>;
 function CheckoutContent() {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { items, totalAmount, isHydrated } = useAppSelector((state) => state.cart);
+  const { items: cartItems, totalAmount: cartTotalAmount, isHydrated } = useAppSelector((state) => state.cart);
+  const [comboPayload, setComboPayload] = useState<ComboCheckoutPayload | null>(null);
+  const [comboLoaded, setComboLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [profile, setProfile] = useState<any>(null);
   const [useWallet, setUseWallet] = useState(false);
@@ -75,6 +83,36 @@ function CheckoutContent() {
   const [showFailModal, setShowFailModal] = useState(false);
   const [successOrderId, setSuccessOrderId] = useState<string | null>(null);
   const searchParams = useSearchParams();
+  const comboSlugParam = searchParams.get('combo');
+
+  useEffect(() => {
+    if (!comboSlugParam) {
+      setComboPayload(null);
+      setComboLoaded(true);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(COMBO_CHECKOUT_STORAGE_KEY);
+      if (raw) {
+        const parsed: ComboCheckoutPayload = JSON.parse(raw);
+        if (parsed && parsed.comboSlug === comboSlugParam && Array.isArray(parsed.items) && parsed.items.length > 0) {
+          setComboPayload(parsed);
+        } else {
+          setComboPayload(null);
+        }
+      } else {
+        setComboPayload(null);
+      }
+    } catch {
+      setComboPayload(null);
+    } finally {
+      setComboLoaded(true);
+    }
+  }, [comboSlugParam]);
+
+  const isComboMode = Boolean(comboSlugParam && comboPayload);
+  const items: any[] = isComboMode ? comboPayload!.items : cartItems;
+  const totalAmount = isComboMode ? comboPayload!.comboPrice : cartTotalAmount;
   const [selectedMethod, setSelectedMethod] = useState<any>(null);
   const [manualDetails, setManualDetails] = useState({
     senderNumber: '',
@@ -419,6 +457,7 @@ function CheckoutContent() {
         deliveryCharge: deliveryCharge,
         useWallet: useWallet,
         couponCode: appliedCoupon || undefined,
+        comboId: isComboMode ? comboPayload!.comboId : undefined,
         internalNote: values.notes || undefined,
         eventSourceUrl: typeof window !== 'undefined' ? window.location.href : undefined,
         manualPaymentDetails: values.paymentMethod === 'Manual' ? {
@@ -458,21 +497,32 @@ function CheckoutContent() {
             body: JSON.stringify({ orderId: order._id }),
           });
 
+          const clearCheckoutSelection = () => {
+            if (isComboMode) {
+              try { localStorage.removeItem(COMBO_CHECKOUT_STORAGE_KEY); } catch {}
+            } else {
+              dispatch(clearCart());
+            }
+          };
+
           if (initRes.ok) {
             const { url } = await initRes.json();
-            dispatch(clearCart());
+            clearCheckoutSelection();
             window.location.href = url;
             return;
           } else {
             const initError = await initRes.json();
             toast.error(initError.message || 'Failed to initialize payment gateway. Please try paying from your dashboard.');
-            dispatch(clearCart());
+            clearCheckoutSelection();
             setSuccessOrderId(order._id);
             setShowSuccessModal(true);
           }
         } else {
-          // COD / Manual Success — clear cart and show success modal
-          dispatch(clearCart());
+          if (isComboMode) {
+            try { localStorage.removeItem(COMBO_CHECKOUT_STORAGE_KEY); } catch {}
+          } else {
+            dispatch(clearCart());
+          }
           setSuccessOrderId(order._id);
           setShowSuccessModal(true);
         }
@@ -546,21 +596,35 @@ function CheckoutContent() {
 
 
   const freeDeliveryThreshold = settings?.freeDeliveryThreshold || 0;
-  const isFreeDelivery = freeDeliveryThreshold > 0 && totalAmount >= freeDeliveryThreshold;
+  const chargeInsideDhaka = isComboMode
+    ? (comboPayload!.deliveryType === 'free' ? 0 : comboPayload!.deliveryType === 'flat' ? comboPayload!.flatDeliveryCharge : comboPayload!.deliveryChargeInsideDhaka)
+    : (settings?.deliveryChargeInsideDhaka ?? 60);
+  const chargeOutsideDhaka = isComboMode
+    ? (comboPayload!.deliveryType === 'free' ? 0 : comboPayload!.deliveryType === 'flat' ? comboPayload!.flatDeliveryCharge : comboPayload!.deliveryChargeOutsideDhaka)
+    : (settings?.deliveryChargeOutsideDhaka ?? 120);
 
-  const chargeInsideDhaka = settings?.deliveryChargeInsideDhaka ?? 60;
-  const chargeOutsideDhaka = settings?.deliveryChargeOutsideDhaka ?? 120;
-
-  const totalProductDiscount = items.reduce((sum, item) => {
-    const itemBasePrice = item.basePrice || item.price;
-    return sum + Math.max(0, itemBasePrice - item.price) * item.quantity;
-  }, 0);
+  const comboRegularTotal = isComboMode
+    ? comboPayload!.items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+    : 0;
+  const totalProductDiscount = isComboMode
+    ? Math.max(0, Math.round(comboRegularTotal - comboPayload!.comboPrice))
+    : items.reduce((sum, item) => {
+        const itemBasePrice = item.basePrice || item.price;
+        return sum + Math.max(0, itemBasePrice - item.price) * item.quantity;
+      }, 0);
 
   const deliveryArea = form.watch('deliveryArea');
   const isDhaka = deliveryArea === 'inside';
-  const deliveryCharge = items.length > 0 ? (
-    isFreeDelivery ? 0 : (isDhaka ? chargeInsideDhaka : chargeOutsideDhaka)
-  ) : 0;
+  const deliveryCharge = items.length > 0
+    ? (isComboMode
+        ? computeComboDeliveryCharge(comboPayload!, isDhaka)
+        : (freeDeliveryThreshold > 0 && totalAmount >= freeDeliveryThreshold
+            ? 0
+            : (isDhaka ? chargeInsideDhaka : chargeOutsideDhaka)))
+    : 0;
+  const isFreeDelivery = isComboMode
+    ? deliveryCharge === 0
+    : (freeDeliveryThreshold > 0 && totalAmount >= freeDeliveryThreshold);
 
   const totalAfterCoupon = Math.max(0, totalAmount + deliveryCharge - couponDiscount);
 
@@ -597,7 +661,7 @@ function CheckoutContent() {
   };
 
   // Show loading state while hydrating to prevent flash of "empty cart" redirect
-  if (!isHydrated) return (
+  if (!isHydrated || (comboSlugParam && !comboLoaded)) return (
     <div className="container min-h-[60vh] flex items-center justify-center">
       <Loader2 className="h-8 w-8 animate-spin text-primary" />
     </div>
@@ -698,38 +762,46 @@ function CheckoutContent() {
                             </p>
                           )}
                         </div>
-                        <button
-                          onClick={() => {
-                            dispatch(removeFromCart({ productId: item.productId, color: item.color, size: item.size }));
-                            toast.info(`${item.name} removed from cart`);
-                          }}
-                          className="text-muted-foreground hover:text-destructive transition-colors p-1 -mt-1 -mr-1"
-                          aria-label={`Remove ${item.name} from cart`}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
+                        {!isComboMode && (
+                          <button
+                            onClick={() => {
+                              dispatch(removeFromCart({ productId: item.productId, color: item.color, size: item.size }));
+                              toast.info(`${item.name} removed from cart`);
+                            }}
+                            className="text-muted-foreground hover:text-destructive transition-colors p-1 -mt-1 -mr-1"
+                            aria-label={`Remove ${item.name} from cart`}
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
 
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center border rounded-full bg-muted/50 scale-90 -ml-2">
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateQuantity(item, -1)}
-                            className="h-7 w-7 flex items-center justify-center hover:bg-muted rounded-full transition-colors"
-                            aria-label={`Decrease quantity of ${item.name}`}
-                          >
-                            <Minus className="h-3 w-3" />
-                          </button>
-                          <span className="w-6 text-center text-xs font-bold">{item.quantity}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateQuantity(item, 1)}
-                            className="h-7 w-7 flex items-center justify-center hover:bg-muted rounded-full transition-colors"
-                            aria-label={`Increase quantity of ${item.name}`}
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
-                        </div>
+                        {isComboMode ? (
+                          <span className="text-xs font-semibold text-muted-foreground">
+                            QTY: {item.quantity}
+                          </span>
+                        ) : (
+                          <div className="flex items-center border rounded-full bg-muted/50 scale-90 -ml-2">
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateQuantity(item, -1)}
+                              className="h-7 w-7 flex items-center justify-center hover:bg-muted rounded-full transition-colors"
+                              aria-label={`Decrease quantity of ${item.name}`}
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="w-6 text-center text-xs font-bold">{item.quantity}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateQuantity(item, 1)}
+                              className="h-7 w-7 flex items-center justify-center hover:bg-muted rounded-full transition-colors"
+                              aria-label={`Increase quantity of ${item.name}`}
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
                         <div className="text-right">
                           <p className="text-sm font-bold text-primary">৳{Math.round(item.price * item.quantity)}</p>
                           {syncData?.validItems?.find((v: any) =>
@@ -958,7 +1030,7 @@ function CheckoutContent() {
                       <span>৳{Math.round(totalAmount + totalProductDiscount)}</span>
                     </div>
                     <div className="flex justify-between text-sm text-green-600">
-                      <span>Product Discount</span>
+                      <span>{isComboMode ? 'Combo Discount' : 'Product Discount'}</span>
                       <span>- ৳{Math.round(totalProductDiscount)}</span>
                     </div>
                     <div className="flex justify-between text-sm">

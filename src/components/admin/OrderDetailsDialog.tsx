@@ -314,8 +314,13 @@ export default function OrderDetailsDialog({
       <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center justify-between pr-6">
-            <DialogTitle className="text-xl font-bold">
-              {isEditing ? 'Edit Order Details' : 'Order Details'}
+            <DialogTitle className="text-xl font-bold flex items-center gap-2 flex-wrap">
+              <span>{isEditing ? 'Edit Order Details' : 'Order Details'}</span>
+              {order?.isComboOrder && (
+                <Badge className="bg-primary text-primary-foreground text-xs font-bold">
+                  Combo Offer{order.comboName ? `: ${order.comboName}` : ''}
+                </Badge>
+              )}
             </DialogTitle>
             {order && (
                <div className="flex items-center gap-2">
