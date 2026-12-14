@@ -13,7 +13,7 @@ import {
 import {
   Plus, Edit, Trash, Loader2, Search, Package, RefreshCw,
   MoreHorizontal, ChevronDown, ChevronRight, PackagePlus, Store,
-  Layers, CheckCircle2, Clock, Eye, EyeOff
+  Layers, CheckCircle2, Clock, Eye, EyeOff, Copy
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -197,6 +197,31 @@ function ProductsContent() {
     e.preventDefault();
     setCurrentPage(1);
     fetchProducts(undefined, 1, activeTab);
+  };
+
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+
+  const handleDuplicate = async (id: string) => {
+    setDuplicatingId(id);
+    try {
+      const res = await fetch(`/api/reseller/products/${id}/duplicate`, { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success('Product duplicated successfully!', {
+          action: {
+            label: 'Edit Copy',
+            onClick: () => router.push(`/reseller/products/${data._id}/edit`),
+          },
+        });
+        fetchProducts();
+      } else {
+        toast.error(data.message || 'Failed to duplicate product');
+      }
+    } catch {
+      toast.error('Error duplicating product');
+    } finally {
+      setDuplicatingId(null);
+    }
   };
 
   const handleDelete = async (id: string, name: string) => {
@@ -667,6 +692,13 @@ function ProductsContent() {
                               <DropdownMenuItem onClick={() => router.push(`/reseller/products/${product._id}/edit`)} className="gap-2">
                                 <Edit className="h-4 w-4" /> Edit
                               </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => handleDuplicate(product._id)}
+                                disabled={duplicatingId === product._id}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <Copy className="h-4 w-4" /> {duplicatingId === product._id ? 'Duplicating...' : 'Duplicate'}
+                              </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleDelete(product._id, product.name)} className="text-destructive gap-2">
                                 <Trash className="h-4 w-4" /> Delete
                               </DropdownMenuItem>
@@ -826,6 +858,12 @@ function ProductsContent() {
                           <Edit className="h-3 w-3 mr-1" />Edit
                         </Button>
                       </Link>
+                      <Button variant="outline" size="sm" className="h-7 text-xs px-2"
+                        disabled={duplicatingId === product._id}
+                        onClick={() => handleDuplicate(product._id)}
+                        title="Duplicate Product">
+                        <Copy className="h-3 w-3" />
+                      </Button>
                       <Button variant="outline" size="sm" className="h-7 text-xs px-2 text-destructive hover:text-destructive"
                         onClick={() => handleDelete(product._id, product.name)}>
                         <Trash className="h-3 w-3" />

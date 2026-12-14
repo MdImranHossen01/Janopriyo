@@ -32,7 +32,8 @@ import {
   Users,
   CheckCircle2,
   XCircle,
-  Clock
+  Clock,
+  Copy
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -780,6 +781,31 @@ function ProductsContent() {
     }
   };
 
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+
+  const handleDuplicate = async (productId: string) => {
+    setDuplicatingId(productId);
+    try {
+      const res = await fetch(`/api/products/${productId}/duplicate`, { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success('Product duplicated successfully!', {
+          action: {
+            label: 'Edit Copy',
+            onClick: () => router.push(`/admin/products/${data._id}/edit`),
+          },
+        });
+        fetchProducts();
+      } else {
+        toast.error(data.message || 'Failed to duplicate product');
+      }
+    } catch {
+      toast.error('Error duplicating product');
+    } finally {
+      setDuplicatingId(null);
+    }
+  };
+
   // Open Add Stock Modal
   const openAddStockModal = (product: AdminProduct) => {
     setSelectedProduct(product);
@@ -1366,6 +1392,13 @@ function ProductsContent() {
                                   <DropdownMenuItem onClick={() => router.push(`/admin/products/${product._id}/edit`)} className="gap-2">
                                     <Edit className="h-4 w-4" /> Edit
                                   </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleDuplicate(product._id)}
+                                    disabled={duplicatingId === product._id}
+                                    className="gap-2 cursor-pointer"
+                                  >
+                                    <Copy className="h-4 w-4" /> {duplicatingId === product._id ? 'Duplicating...' : 'Duplicate'}
+                                  </DropdownMenuItem>
                                   <DropdownMenuItem onClick={() => handleTogglePublish(product)} className="gap-2">
                                     {product.isPublished ? (
                                       <>
@@ -1663,6 +1696,16 @@ function ProductsContent() {
                             onClick={() => router.push(`/admin/products/${product._id}/edit`)}
                           >
                             <Edit className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            disabled={duplicatingId === product._id}
+                            onClick={() => handleDuplicate(product._id)}
+                            title="Duplicate Product"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
                           </Button>
                           <Button
                             variant="ghost"

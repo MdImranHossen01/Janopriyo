@@ -241,10 +241,10 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
           <X className="h-5 w-5" />
         </button>
 
-        <div className="flex flex-col md:flex-row h-full max-h-[90vh] overflow-hidden">
+        <div className="flex flex-col md:flex-row h-full max-h-[90vh] overflow-y-auto md:overflow-hidden">
           {/* Left: Sticky Image Section */}
-          <div className="w-full md:w-[50%] bg-[#f8f8f8] relative md:sticky md:top-0 h-fit md:h-full flex flex-col items-center justify-center border-r border-neutral-100">
-            <div className="relative w-full aspect-square flex items-center justify-center p-0">
+          <div className="w-full md:w-[50%] bg-[#f8f8f8] relative md:sticky md:top-0 shrink-0 md:shrink h-auto md:h-full flex flex-col items-center justify-center md:border-r border-b md:border-b-0 border-neutral-100">
+            <div className="relative w-full h-56 sm:h-64 md:h-auto md:aspect-square flex items-center justify-center p-2 md:p-0">
               <Image
                 src={activeImage}
                 alt={product.name}
@@ -257,12 +257,12 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
 
             {/* Thumbnails at the bottom of sticky image */}
             {allImages?.length > 1 && (
-              <div className="flex gap-2 overflow-x-auto py-4 w-full justify-center scrollbar-hide px-4 absolute bottom-0 bg-white/20 backdrop-blur-sm">
+              <div className="flex gap-1.5 md:gap-2 overflow-x-auto py-2 md:py-4 w-full justify-center scrollbar-hide px-3 md:px-4 md:absolute md:bottom-0 bg-white/60 md:bg-white/20 backdrop-blur-sm">
                 {allImages.map((img: string, idx: number) => (
                   <button
                     key={idx}
                     onClick={() => setActiveImage(img)}
-                    className={`h-16 w-16 flex-shrink-0 border-2 rounded-none overflow-hidden transition-all duration-300 ${activeImage === img ? 'border-primary' : 'border-white opacity-60 hover:opacity-100'
+                    className={`h-11 w-11 md:h-16 md:w-16 flex-shrink-0 border-2 rounded-none overflow-hidden transition-all duration-300 ${activeImage === img ? 'border-primary' : 'border-white opacity-60 hover:opacity-100'
                       }`}
                   >
                     <Image src={img} alt="" width={64} height={64} className="h-full w-full object-cover" />
@@ -272,14 +272,14 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
             )}
 
             {discountPercentage > 0 && (
-              <Badge className="absolute top-6 left-6 bg-red-500 hover:bg-red-600 text-white font-bold py-1 px-3 rounded-none">
+              <Badge className="absolute top-3 left-3 md:top-6 md:left-6 bg-red-500 hover:bg-red-600 text-white font-bold py-0.5 px-2 md:py-1 md:px-3 text-[10px] md:text-xs rounded-none">
                 SAVE {discountPercentage}%
               </Badge>
             )}
           </div>
 
           {/* Right: Scrollable Details Section */}
-          <div className="w-full md:w-[50%] p-10 flex flex-col font-jost overflow-y-auto scrollbar-thin scrollbar-thumb-neutral-200">
+          <div className="w-full md:w-[50%] p-4 md:p-10 flex flex-col font-jost md:overflow-y-auto scrollbar-thin scrollbar-thumb-neutral-200">
             <div className="mb-2 flex items-center gap-2">
               <RatingStars rating={product.ratings || 5} />
               <span className="text-xs text-gray-500">({product.numReviews || 0} Reviews)</span>
