@@ -784,39 +784,39 @@ function OrdersContent() {
   }
 
   return (
-    <div className="flex-1 space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex-shrink-0">
-          <h2 className="text-2xl md:text-3xl font-bold tracking-tight whitespace-nowrap">Order Management</h2>
+    <div className="flex-1 space-y-4 w-full min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Order Management</h2>
           <p className="text-muted-foreground text-xs md:text-sm hidden sm:block">Review, fulfillment and track shop orders.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Button
             type="button"
             variant="outline"
             disabled={isSyncingCouriers}
             onClick={handleSyncCouriers}
-            className="font-semibold shrink-0 border-primary/30 hover:bg-primary/10 text-primary"
+            className="font-semibold shrink-0 border-primary/30 hover:bg-primary/10 text-primary h-9 px-2.5 text-xs sm:h-10 sm:px-4 sm:text-sm"
             title="Check Steadfast & Pathao for delivery status updates"
           >
-            <RefreshCw className={`mr-2 h-4 w-4 ${isSyncingCouriers ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4 ${isSyncingCouriers ? 'animate-spin' : ''}`} />
             {isSyncingCouriers ? 'Syncing...' : 'Sync Couriers'}
           </Button>
           <Button
             onClick={() => setIsManualOrderOpen(true)}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold shrink-0"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold shrink-0 h-9 px-2.5 text-xs sm:h-10 sm:px-4 sm:text-sm"
           >
-            <Plus className="mr-2 h-4 w-4" /> Manual Order
+            <Plus className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" /> Manual Order
           </Button>
-          <Button onClick={exportToCSV} variant="outline" className="font-bold shrink-0">
-          <Download className="mr-2 h-4 w-4" /> Export
+          <Button onClick={exportToCSV} variant="outline" className="font-bold shrink-0 h-9 px-2.5 text-xs sm:h-10 sm:px-4 sm:text-sm">
+            <Download className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" /> Export
           </Button>
         </div>
       </div>
 
-      {/* Search and Date Range Row (1 Row) */}
-      <div className="flex flex-wrap md:flex-nowrap items-center gap-2 w-full">
-        <div className="relative w-full md:w-80 shrink-0">
+      {/* Search and Date Range Row */}
+      <div className="flex flex-wrap items-center gap-2 w-full">
+        <div className="relative w-full sm:w-64 lg:w-72 shrink-0">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search name, phone, email or ID..."
@@ -826,7 +826,7 @@ function OrdersContent() {
           />
         </div>
 
-        <div className="w-full md:w-48 shrink-0">
+        <div className="w-full sm:w-40 shrink-0">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="h-10 w-full justify-between px-3 font-normal">
@@ -878,7 +878,7 @@ function OrdersContent() {
         </div>
 
         {/* Commission Status Filter */}
-        <div className="w-full md:w-44 shrink-0">
+        <div className="w-full sm:w-40 shrink-0">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="h-10 w-full justify-between px-3 font-normal text-xs">
@@ -911,7 +911,7 @@ function OrdersContent() {
         </div>
 
         {/* Need Contact Filter */}
-        <div className="w-full md:w-44 shrink-0">
+        <div className="w-full sm:w-40 shrink-0">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="h-10 w-full justify-between px-3 font-normal text-xs">
@@ -1168,7 +1168,7 @@ function OrdersContent() {
         )}
 
         {/* Desktop Table View */}
-        <div className="hidden md:block">
+        <div className="hidden md:block w-full overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

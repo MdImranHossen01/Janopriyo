@@ -46,7 +46,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="min-w-0 overflow-x-hidden">
         <AdminTopbar />
         <main className="flex-1 items-start gap-4 px-[2px] pt-6 pb-24 md:px-4 md:py-6 md:gap-8 md:pb-8 w-full min-w-0">
           {children}

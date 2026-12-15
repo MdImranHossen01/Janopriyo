@@ -1139,27 +1139,27 @@ function ProductsContent() {
 
       <div className="rounded-xl border bg-background overflow-hidden relative shadow-xs">
         {/* Desktop Table View */}
-        <div className="hidden md:block">
+        <div className="hidden md:block w-full overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-12">
+                <TableHead className="w-10">
                   <Checkbox
                     checked={filteredProducts.length > 0 && filteredProducts.every(p => selectedIds.includes(p._id))}
                     onCheckedChange={toggleSelectAll}
                   />
                 </TableHead>
-                <TableHead className="w-8"></TableHead>
-                <TableHead className="w-[64px]">Image</TableHead>
-                <TableHead className="min-w-[180px] max-w-[240px]">Name</TableHead>
-                <TableHead className="w-[130px] max-w-[140px]">SKU</TableHead>
-                <TableHead className="w-[100px] whitespace-nowrap">Price</TableHead>
-                <TableHead className="min-w-[150px]">Total Stock (Cumulative)</TableHead>
-                <TableHead>Views</TableHead>
-                <TableHead>Sales</TableHead>
-                <TableHead className="text-center w-[100px]">Approve</TableHead>
-                <TableHead className="text-center w-[110px]">Free Delivery</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="w-6"></TableHead>
+                <TableHead className="w-[56px]">Image</TableHead>
+                <TableHead className="min-w-[150px] max-w-[200px]">Name</TableHead>
+                <TableHead className="w-[115px] max-w-[125px]">SKU</TableHead>
+                <TableHead className="w-[80px] whitespace-nowrap">Price</TableHead>
+                <TableHead className="min-w-[130px]">Total Stock</TableHead>
+                <TableHead className="w-[60px]">Views</TableHead>
+                <TableHead className="w-[60px]">Sales</TableHead>
+                <TableHead className="text-center w-[76px]">Approve</TableHead>
+                <TableHead className="text-center w-[92px] whitespace-nowrap">Free Delivery</TableHead>
+                <TableHead className="text-right w-[68px]">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
