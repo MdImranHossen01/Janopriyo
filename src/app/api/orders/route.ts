@@ -250,10 +250,14 @@ export async function POST(req: NextRequest) {
 
       // 2b. Pre-check loop (ensure all items exist, belong to the same seller, and have combined stock before any deductions)
       const sellerIds = new Set<string>();
+      var allItemsFreeDelivery = uniqueItems.length > 0;
       for (const item of uniqueItems) {
         const product = await Product.findOne({ _id: item.product, isPublished: true }).session(session);
         if (!product) {
           throw new StockError(`Product not found: ${item.name}`);
+        }
+        if (!product.isFreeDelivery) {
+          allItemsFreeDelivery = false;
         }
 
         const sId = product.uploadedBy ? product.uploadedBy.toString() : 'mother';
@@ -405,7 +409,7 @@ export async function POST(req: NextRequest) {
       !city.includes('outside'); // Explicitly exclude "Outside Dhaka"
 
     const freeDeliveryThreshold = settings?.freeDeliveryThreshold || 0;
-    const isFreeDelivery = freeDeliveryThreshold > 0 && serverComputedTotal >= freeDeliveryThreshold;
+    const isFreeDelivery = allItemsFreeDelivery || (freeDeliveryThreshold > 0 && serverComputedTotal >= freeDeliveryThreshold);
 
     if (activeCombo) {
       const regularTotal = serverComputedTotal;
@@ -571,6 +575,7 @@ export async function POST(req: NextRequest) {
           orderSource: 'mother',
           items: validatedItems,
           deliveryCharge: serverComputedDeliveryCharge,
+          isFreeDelivery: serverComputedDeliveryCharge === 0,
           totalAmount: baseTotal,
           walletAmountUsed,
           couponCode: couponDiscountAmount > 0 ? couponCode?.toUpperCase() : undefined,

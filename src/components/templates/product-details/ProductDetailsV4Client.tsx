@@ -138,6 +138,7 @@ export default function ProductDetailsV4Client({ product }: ProductDetailsV4Clie
       color: effectiveColor || undefined,
       size: effectiveSize || undefined,
       uploadedBy: product.uploadedBy || (product.productId?.uploadedBy) || null,
+      isFreeDelivery: Boolean((product as any).isFreeDelivery),
     });
 
     if (res.success) {

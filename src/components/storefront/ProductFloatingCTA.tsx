@@ -85,6 +85,7 @@ export function ProductFloatingCTA({ product }: ProductFloatingCTAProps) {
         basePrice: rawPrice,
         quantity: 1,
         image: product.images?.[0] || '',
+        isFreeDelivery: Boolean((product as any).isFreeDelivery),
       })
     );
     const atcPayload = {

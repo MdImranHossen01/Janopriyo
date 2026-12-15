@@ -106,6 +106,7 @@ export default function ProductCardV2({ product: initialProduct, isFlashSale }: 
       quantity: 1,
       image: product.images?.[0],
       uploadedBy: (initialProduct as any).uploadedBy ? String((initialProduct as any).uploadedBy) : null,
+      isFreeDelivery: Boolean((product as any).isFreeDelivery),
     };
 
     await validateAndAddToCart({

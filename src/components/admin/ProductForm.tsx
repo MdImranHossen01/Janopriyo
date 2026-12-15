@@ -107,6 +107,7 @@ const productSchema = z.object({
   isFeatured: z.boolean(),
   isNewArrival: z.boolean(),
   isFlashSale: z.boolean().optional(),
+  isFreeDelivery: z.boolean().optional(),
   isPublished: z.boolean(),
   isShared: z.boolean().optional(),
   attributes: z.array(z.object({
@@ -294,6 +295,7 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
     isFeatured: initialData?.isFeatured ?? false,
     isNewArrival: initialData?.isNewArrival ?? false,
     isFlashSale: initialData?.isFlashSale ?? false,
+    isFreeDelivery: initialData?.isFreeDelivery ?? false,
     isShared: initialData?.isShared ?? true,
     attributes: initialData?.attributes || [],
     variants: (() => {
@@ -2006,6 +2008,15 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
                   id="published"
                   {...form.register('isPublished')}
                   className="h-4 w-4"
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="free-delivery">Free Delivery</Label>
+                <input
+                  type="checkbox"
+                  id="free-delivery"
+                  {...form.register('isFreeDelivery')}
+                  className="h-4 w-4 accent-primary cursor-pointer hover:scale-110 transition-transform"
                 />
               </div>
               <div className="flex items-center justify-between">

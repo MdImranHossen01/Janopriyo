@@ -173,7 +173,8 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
       quantity: finalQuantity,
       image: activeVariant?.image || product.images?.[0],
       color: selectedColor || undefined,
-      size: selectedSize || undefined
+      size: selectedSize || undefined,
+      isFreeDelivery: Boolean((product as any).isFreeDelivery),
     }));
     toast.success(`${product.name} added to cart`);
   };

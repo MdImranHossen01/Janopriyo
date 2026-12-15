@@ -250,6 +250,7 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
       color: effectiveColor || undefined,
       size: effectiveSize || undefined,
       uploadedBy: product.uploadedBy ? String(product.uploadedBy) : null,
+      isFreeDelivery: Boolean((product as any).isFreeDelivery),
     };
 
     const added = await validateAndAddToCart({

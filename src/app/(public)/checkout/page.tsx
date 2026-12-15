@@ -615,16 +615,17 @@ function CheckoutContent() {
 
   const deliveryArea = form.watch('deliveryArea');
   const isDhaka = deliveryArea === 'inside';
+  const allItemsFreeDelivery = items.length > 0 && items.every((item) => Boolean(item.isFreeDelivery));
   const deliveryCharge = items.length > 0
     ? (isComboMode
         ? computeComboDeliveryCharge(comboPayload!, isDhaka)
-        : (freeDeliveryThreshold > 0 && totalAmount >= freeDeliveryThreshold
+        : ((allItemsFreeDelivery || (freeDeliveryThreshold > 0 && totalAmount >= freeDeliveryThreshold))
             ? 0
             : (isDhaka ? chargeInsideDhaka : chargeOutsideDhaka)))
     : 0;
   const isFreeDelivery = isComboMode
     ? deliveryCharge === 0
-    : (freeDeliveryThreshold > 0 && totalAmount >= freeDeliveryThreshold);
+    : (allItemsFreeDelivery || (freeDeliveryThreshold > 0 && totalAmount >= freeDeliveryThreshold));
 
   const totalAfterCoupon = Math.max(0, totalAmount + deliveryCharge - couponDiscount);
 
@@ -1047,7 +1048,9 @@ function CheckoutContent() {
                     </div>
                     {isFreeDelivery && (
                       <p className="text-[10px] text-green-600 font-bold text-right -mt-1">
-                        Free shipping applied (Order ≥ ৳{freeDeliveryThreshold})
+                        {allItemsFreeDelivery
+                          ? 'Free delivery applied (Free Delivery Product)'
+                          : `Free shipping applied (Order ≥ ৳${freeDeliveryThreshold})`}
                       </p>
                     )}
                     <div className="flex justify-between text-sm">

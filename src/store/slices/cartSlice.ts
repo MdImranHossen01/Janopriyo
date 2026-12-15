@@ -13,6 +13,7 @@ export interface CartItem {
   size?: string;
   uploadedBy?: string | null;
   sellerName?: string;
+  isFreeDelivery?: boolean;
   [key: string]: any;
 }
 

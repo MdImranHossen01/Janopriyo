@@ -71,6 +71,7 @@ interface AdminProduct {
   salePrice?: number;
   stock: number;
   isPublished: boolean;
+  isFreeDelivery?: boolean;
   isApprovedByAdmin?: boolean;
   images?: string[];
   slug: string;
@@ -139,6 +140,7 @@ function ProductsContent() {
   const [motherSellingPrice, setMotherSellingPrice] = useState<string>('');
   const [submittingToMother, setSubmittingToMother] = useState(false);
   const [togglingApprovalId, setTogglingApprovalId] = useState<string | null>(null);
+  const [togglingFreeDeliveryId, setTogglingFreeDeliveryId] = useState<string | null>(null);
 
   const limit = 10;
 
@@ -598,6 +600,33 @@ function ProductsContent() {
       }));
     } finally {
       setTogglingApprovalId(null);
+    }
+  };
+
+  const handleDirectToggleFreeDelivery = async (product: AdminProduct) => {
+    const newStatus = !product.isFreeDelivery;
+    setTogglingFreeDeliveryId(product._id);
+    setProducts(prev => prev.map(p => p._id === product._id ? { ...p, isFreeDelivery: newStatus } : p));
+
+    try {
+      const res = await fetch(`/api/products/${product._id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isFreeDelivery: newStatus }),
+      });
+
+      if (res.ok) {
+        toast.success(`"${product.name}" Free Delivery ${newStatus ? 'Enabled' : 'Disabled'}`);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.message || 'Failed to update free delivery status');
+        setProducts(prev => prev.map(p => p._id === product._id ? { ...p, isFreeDelivery: !newStatus } : p));
+      }
+    } catch {
+      toast.error('Network error updating free delivery status');
+      setProducts(prev => prev.map(p => p._id === product._id ? { ...p, isFreeDelivery: !newStatus } : p));
+    } finally {
+      setTogglingFreeDeliveryId(null);
     }
   };
 
@@ -1129,19 +1158,20 @@ function ProductsContent() {
                 <TableHead>Views</TableHead>
                 <TableHead>Sales</TableHead>
                 <TableHead className="text-center w-[100px]">Approve</TableHead>
+                <TableHead className="text-center w-[110px]">Free Delivery</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={11} className="h-24 text-center">
+                  <TableCell colSpan={12} className="h-24 text-center">
                     <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
                   </TableCell>
                 </TableRow>
               ) : filteredProducts.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={11} className="h-24 text-center">
+                  <TableCell colSpan={12} className="h-24 text-center">
                     No products found.
                   </TableCell>
                 </TableRow>
@@ -1329,6 +1359,30 @@ function ProductsContent() {
                               </button>
                             </div>
                           )}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <div className="flex items-center justify-center">
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={Boolean(product.isFreeDelivery)}
+                              onClick={() => handleDirectToggleFreeDelivery(product)}
+                              disabled={togglingFreeDeliveryId === product._id}
+                              title={product.isFreeDelivery ? 'Free Delivery Enabled (Click to disable)' : 'Standard Delivery (Click to enable Free Delivery)'}
+                              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
+                                product.isFreeDelivery
+                                  ? 'bg-emerald-600 border-emerald-600'
+                                  : 'bg-slate-300 dark:bg-neutral-700 border-slate-400 dark:border-neutral-500'
+                              } ${togglingFreeDeliveryId === product._id ? 'opacity-50 cursor-wait' : ''}`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                                  product.isFreeDelivery ? 'translate-x-5' : 'translate-x-0'
+                                }`}
+                              />
+                            </button>
+                          </div>
                         </TableCell>
                         <TableCell className="text-right">
                           <DropdownMenu>
@@ -1590,8 +1644,32 @@ function ProductsContent() {
 
                   {/* Card Bottom Actions */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between pt-2 border-t gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-muted-foreground">Approve:</span>
+                    <div className="flex items-center gap-4 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-muted-foreground">Free Delivery:</span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={Boolean(product.isFreeDelivery)}
+                          onClick={() => handleDirectToggleFreeDelivery(product)}
+                          disabled={togglingFreeDeliveryId === product._id}
+                          title={product.isFreeDelivery ? 'Free Delivery Enabled' : 'Standard Delivery'}
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 ease-in-out ${
+                            product.isFreeDelivery
+                              ? 'bg-emerald-600 border-emerald-600'
+                              : 'bg-slate-300 dark:bg-neutral-700 border-slate-400 dark:border-neutral-500'
+                          } ${togglingFreeDeliveryId === product._id ? 'opacity-50 cursor-wait' : ''}`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                              product.isFreeDelivery ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-muted-foreground">Approve:</span>
                       {product.uploadedBy ? (
                         <button
                           type="button"
@@ -1635,6 +1713,7 @@ function ProductsContent() {
                           />
                         </button>
                       )}
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1.5 flex-wrap justify-end">

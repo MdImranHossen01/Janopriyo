@@ -125,6 +125,7 @@ export function QuickAddModal({ product, isOpen, onClose }: QuickAddModalProps) 
       color: selectedColor || undefined,
       size: selectedSize || undefined,
       uploadedBy: product.uploadedBy || (product.productId?.uploadedBy) || null,
+      isFreeDelivery: Boolean((product as any).isFreeDelivery),
     });
 
     if (res.success) {

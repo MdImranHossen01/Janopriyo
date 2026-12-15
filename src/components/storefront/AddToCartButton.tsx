@@ -21,6 +21,7 @@ export function AddToCartButton({ product, className }: AddToCartButtonProps) {
       quantity: 1,
       image: product.images?.[0],
       uploadedBy: product.uploadedBy || (product.productId?.uploadedBy) || null,
+      isFreeDelivery: Boolean((product as any).isFreeDelivery),
     });
     if (res.success) {
       toast.success(`${product.name} added to cart`);

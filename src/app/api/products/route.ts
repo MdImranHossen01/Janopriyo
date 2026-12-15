@@ -220,7 +220,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Invalid JSON request body' }, { status: 400 });
     }
 
-    const { name, slug, description, sku, barcode, categories, brand, tags, images, attributes, variants, batches, isFeatured, isNewArrival, isFlashSale, isPublished, isShared, discountRate, metaTitle, metaDescription, videoUrl } = body;
+    const { name, slug, description, sku, barcode, categories, brand, tags, images, attributes, variants, batches, isFeatured, isNewArrival, isFlashSale, isFreeDelivery, isPublished, isShared, discountRate, metaTitle, metaDescription, videoUrl } = body;
     const { price, salePrice, purchasePrice, resellerPrice, stock } = body;
 
     // Numeric validation and coercion
@@ -344,6 +344,7 @@ export async function POST(req: NextRequest) {
           isFeatured: isFeatured !== undefined ? isFeatured : false,
           isNewArrival: isNewArrival !== undefined ? isNewArrival : false,
           isFlashSale: isFlashSale !== undefined ? Boolean(isFlashSale) : false,
+          isFreeDelivery: isFreeDelivery !== undefined ? Boolean(isFreeDelivery) : false,
           isPublished: isPublished !== undefined ? isPublished : true,
           isShared: isShared !== undefined ? isShared : false,
           isMotherProduct: true,
@@ -353,8 +354,11 @@ export async function POST(req: NextRequest) {
         });
 
         revalidateTag('products', 'max');
-        revalidatePath('/', 'layout');
+        revalidatePath('/', 'page');
         revalidatePath('/shop', 'page');
+        if (newProduct?.slug) {
+          revalidatePath(`/product/${newProduct.slug}`, 'page');
+        }
         await purgeProductCache({ productId: newProduct?._id?.toString(), slug: newProduct?.slug }).catch(() => {});
         return NextResponse.json(newProduct, { status: 201 });
       } catch (error: any) {

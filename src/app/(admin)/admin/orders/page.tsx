@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Pagination } from '@/components/ui/pagination';
 import {
@@ -1274,7 +1275,7 @@ function OrdersContent() {
                     </TableCell>
                     <TableCell className="min-w-[260px] max-w-[380px] whitespace-normal">
                       <div className="flex flex-col gap-1.5 w-full">
-                        <div className="flex flex-col gap-1 w-full">
+                        <div className="divide-y divide-border/50 w-full">
                           {order.items?.map((item: any, idx: number) => {
                             const uploader = item.uploadedBy || item.product?.uploadedBy;
                             const uploaderName = typeof uploader === 'object' && uploader?.storeName ? uploader.storeName : null;
@@ -1283,29 +1284,49 @@ function OrdersContent() {
                             const itemHref = productSlugOrId
                               ? `/product/${encodeURIComponent(String(productSlugOrId))}`
                               : `/shop?search=${encodeURIComponent(item.name || '')}`;
+                            const variantText = [item.color, item.size].filter(Boolean).join(' / ');
+                            const itemImage = item.image || productObj?.images?.[0] || '';
                             return (
                               <Link
                                 key={idx}
                                 href={itemHref}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="group inline-block w-full"
+                                className={`group flex items-start gap-2.5 w-full ${idx > 0 ? 'pt-2 mt-2' : ''}`}
                                 title={`View product: ${item.name}`}
                               >
-                                <Badge variant="outline" className="text-xs px-2 py-1 font-medium whitespace-normal break-words inline-block text-left h-auto leading-snug w-full cursor-pointer hover:border-primary/60 hover:bg-primary/5 transition-colors">
-                                  <span className="font-semibold text-primary mr-1">{item.quantity}×</span>
-                                  <span className="group-hover:text-primary group-hover:underline transition-colors">{item.name}</span>
-                                  {(item.color || item.size) && (
-                                    <span className="text-muted-foreground ml-1 font-normal">
-                                      ({[item.color, item.size].filter(Boolean).join('/')})
+                                <div className="h-12 w-12 rounded-md border border-border bg-muted/40 overflow-hidden shrink-0 flex items-center justify-center">
+                                  {itemImage ? (
+                                    <Image
+                                      src={itemImage}
+                                      alt={item.name || 'Product'}
+                                      width={48}
+                                      height={48}
+                                      unoptimized
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <Package className="h-5 w-5 text-muted-foreground" />
+                                  )}
+                                </div>
+                                <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+                                  <span className="text-xs font-semibold text-foreground leading-snug line-clamp-2 group-hover:text-primary group-hover:underline transition-colors">
+                                    {item.name}
+                                  </span>
+                                  {variantText && (
+                                    <span className="text-[11px] text-muted-foreground leading-tight">
+                                      {variantText}
                                     </span>
                                   )}
+                                  <span className="text-[11px] font-semibold text-foreground/80 leading-tight">
+                                    QTY : {item.quantity}
+                                  </span>
                                   {uploaderName && (
-                                    <span className="ml-1.5 text-[10px] bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 px-1.5 py-0.2 rounded font-bold border border-purple-200 dark:border-purple-800">
+                                    <span className="inline-block w-fit mt-0.5 text-[10px] bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 px-1.5 py-0.2 rounded font-bold border border-purple-200 dark:border-purple-800">
                                       🏷️ Source: {uploaderName}
                                     </span>
                                   )}
-                                </Badge>
+                                </div>
                               </Link>
                             );
                           })}
@@ -1557,8 +1578,13 @@ function OrdersContent() {
                       <div className="flex items-center justify-between text-[11px]">
                         <div className="flex items-center gap-2">
                           <a
-                            href={`tel:${phone}`}
+                            href={`tel:${String(phone).replace(/[^0-9+]/g, '')}`}
+                            onClick={() => {
+                              navigator.clipboard?.writeText(phone).catch(() => {});
+                              toast.success('Phone number copied!');
+                            }}
                             className="text-primary font-medium hover:underline flex items-center gap-1"
+                            title="Call & Copy Phone Number"
                           >
                             {phone}
                           </a>
@@ -1567,9 +1593,21 @@ function OrdersContent() {
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-green-600 p-0.5"
+                            title="Chat on WhatsApp"
                           >
                             <WhatsAppIcon className="h-3.5 w-3.5" />
                           </a>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(phone).catch(() => {});
+                              toast.success('Phone number copied!');
+                            }}
+                            className="text-muted-foreground hover:text-foreground p-0.5"
+                            title="Copy Phone Number"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                         <span className="text-[10px] text-muted-foreground">
                           {order.createdAt ? format(new Date(order.createdAt), 'dd MMM, p') : ''}
@@ -1578,8 +1616,8 @@ function OrdersContent() {
                     )}
                   </div>
 
-                  {/* Items List */}
-                  <div className="flex flex-col gap-1 pt-1 border-t border-dashed">
+                  {/* Smart Items Box */}
+                  <div className="rounded-lg bg-muted/30 border border-border/60 p-2 divide-y divide-border/50">
                     {order.items?.map((item: any, idx: number) => {
                       const uploader = item.uploadedBy || item.product?.uploadedBy;
                       const uploaderName = typeof uploader === 'object' && uploader?.storeName ? uploader.storeName : null;
@@ -1588,33 +1626,102 @@ function OrdersContent() {
                       const itemHref = productSlugOrId
                         ? `/product/${encodeURIComponent(String(productSlugOrId))}`
                         : `/shop?search=${encodeURIComponent(item.name || '')}`;
+                      const variantText = [item.color, item.size].filter(Boolean).join(' / ');
+                      const itemImage = item.image || productObj?.images?.[0] || '';
                       return (
                         <Link
                           key={idx}
                           href={itemHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="group inline-block w-full"
+                          className={`group flex items-start gap-2.5 w-full ${idx > 0 ? 'pt-2 mt-2' : ''}`}
                           title={`View product: ${item.name}`}
                         >
-                          <Badge variant="outline" className="text-[11px] px-2 py-0.5 font-normal whitespace-normal break-words inline-block text-left h-auto leading-tight w-full cursor-pointer hover:border-primary/60 hover:bg-primary/5 transition-colors">
-                            <span className="font-semibold text-primary mr-1">{item.quantity}×</span>
-                            <span className="group-hover:text-primary group-hover:underline transition-colors">{item.name}</span>
-                            {(item.color || item.size) && (
-                              <span className="text-muted-foreground ml-1">
-                                ({[item.color, item.size].filter(Boolean).join('/')})
+                          <div className="h-12 w-12 rounded-md border border-border bg-background overflow-hidden shrink-0 flex items-center justify-center">
+                            {itemImage ? (
+                              <Image
+                                src={itemImage}
+                                alt={item.name || 'Product'}
+                                width={48}
+                                height={48}
+                                unoptimized
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <Package className="h-5 w-5 text-muted-foreground" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+                            <span className="text-xs font-semibold text-foreground leading-snug line-clamp-2 group-hover:text-primary group-hover:underline transition-colors">
+                              {item.name}
+                            </span>
+                            {variantText && (
+                              <span className="text-[11px] text-muted-foreground leading-tight">
+                                {variantText}
                               </span>
                             )}
+                            <div className="flex items-center justify-between gap-2 pt-0.5">
+                              <span className="text-[11px] font-semibold text-foreground/80 leading-tight">
+                                QTY : {item.quantity}
+                              </span>
+                              {item.price != null && (
+                                <span className="text-[11px] font-bold text-muted-foreground">
+                                  ৳{Math.round(Number(item.price) * Number(item.quantity || 1)).toLocaleString()}
+                                </span>
+                              )}
+                            </div>
                             {uploaderName && (
-                              <span className="ml-1 text-[9px] bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 px-1 py-0.2 rounded font-bold">
+                              <span className="inline-block w-fit mt-0.5 text-[9px] bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 px-1 py-0.2 rounded font-bold">
                                 🏷️ {uploaderName}
                               </span>
                             )}
-                          </Badge>
+                          </div>
                         </Link>
                       );
                     })}
                   </div>
+
+                  {/* Price Summary */}
+                  {(() => {
+                    const subtotal = (order.items || []).reduce(
+                      (sum: number, item: any) =>
+                        sum + (Number(item.price) || 0) * (Number(item.quantity) || 1),
+                      0
+                    );
+                    const deliveryCharge = Number(order.deliveryCharge) || 0;
+                    const totalAmount = Number(order.totalAmount) || 0;
+                    const explicitDiscount =
+                      (Number(order.couponDiscountAmount) || 0) +
+                      (Number(order.walletAmountUsed) || 0) +
+                      (Number(order.comboDiscountAmount) || 0);
+                    const totalDiscount = Math.max(
+                      0,
+                      explicitDiscount,
+                      Math.round(subtotal + deliveryCharge - totalAmount)
+                    );
+                    return (
+                      <div className="rounded-lg bg-muted/20 border border-border/50 px-2.5 py-2 space-y-1 text-[11px]">
+                        <div className="flex items-center justify-between text-muted-foreground">
+                          <span>Total Price</span>
+                          <span className="font-medium text-foreground">৳{Math.round(subtotal).toLocaleString()}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-muted-foreground">
+                          <span>Total Discount</span>
+                          <span className={totalDiscount > 0 ? 'font-medium text-primary' : 'text-muted-foreground'}>
+                            {totalDiscount > 0 ? `-৳${Math.round(totalDiscount).toLocaleString()}` : '৳0'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-muted-foreground">
+                          <span>Delivery Charge</span>
+                          <span className="font-medium text-foreground">৳{Math.round(deliveryCharge).toLocaleString()}</span>
+                        </div>
+                        <div className="flex items-center justify-between border-t border-border/60 pt-1 text-xs font-bold text-foreground">
+                          <span>Total</span>
+                          <span>৳{Math.round(totalAmount).toLocaleString()}</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {order.customerNote && (
                     <div className="text-[10px] bg-sky-50 dark:bg-sky-950/20 text-sky-800 dark:text-sky-300 px-1.5 py-0.5 rounded border border-sky-200/50 font-medium whitespace-pre-line">

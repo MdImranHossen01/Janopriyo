@@ -182,6 +182,7 @@ export default function ProductDetailsV2Client({ product }: ProductDetailsV2Clie
       color: selectedColor || undefined,
       size: selectedSize || undefined,
       uploadedBy: product.uploadedBy ? String(product.uploadedBy) : null,
+      isFreeDelivery: Boolean((product as any).isFreeDelivery),
     };
 
     const added = await validateAndAddToCart({

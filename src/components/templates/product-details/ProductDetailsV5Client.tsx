@@ -134,6 +134,7 @@ export default function ProductDetailsV5Client({ product }: ProductDetailsV5Clie
       color: effectiveColor || undefined,
       size: effectiveSize || undefined,
       uploadedBy: product.uploadedBy ? String(product.uploadedBy) : null,
+      isFreeDelivery: Boolean((product as any).isFreeDelivery),
     };
     await validateAndAddToCart({
       cartItems,

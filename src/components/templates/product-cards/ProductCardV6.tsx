@@ -100,6 +100,7 @@ export default function ProductCardV6({ product: initialProduct, isFlashSale, pr
         quantity: 1,
         image: product.images?.[0],
         uploadedBy: (initialProduct as any).uploadedBy ? String((initialProduct as any).uploadedBy) : null,
+      isFreeDelivery: Boolean((product as any).isFreeDelivery),
       };
 
       await validateAndAddToCart({
@@ -147,6 +148,7 @@ export default function ProductCardV6({ product: initialProduct, isFlashSale, pr
       quantity: 1,
       image: product.images?.[0],
       uploadedBy: (initialProduct as any).uploadedBy ? String((initialProduct as any).uploadedBy) : null,
+      isFreeDelivery: Boolean((product as any).isFreeDelivery),
     };
 
 

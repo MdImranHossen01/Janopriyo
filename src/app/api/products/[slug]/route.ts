@@ -79,7 +79,7 @@ export async function PUT(
     const allowedFields = [
       'name', 'slug', 'description', 'price', 'salePrice', 'purchasePrice', 'resellerPrice', 'discountRate',
       'sku', 'barcode', 'stock', 'categories', 'brand', 'tags', 'images', 'batches',
-      'attributes', 'variants', 'isFeatured', 'isNewArrival', 'isFlashSale', 'isPublished', 'isShared', 'isMotherProduct', 'isApprovedByAdmin', 'deliveryCharge',
+      'attributes', 'variants', 'isFeatured', 'isNewArrival', 'isFlashSale', 'isFreeDelivery', 'isPublished', 'isShared', 'isMotherProduct', 'isApprovedByAdmin', 'deliveryCharge',
       'metaTitle', 'metaDescription', 'videoUrl'
     ];
     const safeUpdate: any = {};
@@ -89,7 +89,7 @@ export async function PUT(
         let value = body[key];
 
         // Boolean coercion
-        if (['isFeatured', 'isNewArrival', 'isFlashSale', 'isPublished', 'isShared', 'isMotherProduct', 'isApprovedByAdmin'].includes(key)) {
+        if (['isFeatured', 'isNewArrival', 'isFlashSale', 'isFreeDelivery', 'isPublished', 'isShared', 'isMotherProduct', 'isApprovedByAdmin'].includes(key)) {
           value = Boolean(value);
         }
 
@@ -195,6 +195,7 @@ export async function PUT(
         'isFeatured',
         'isNewArrival',
         'isFlashSale',
+        'isFreeDelivery',
       ];
       const incomingKeys = Object.keys(body);
       const isAllowedForMotherAdmin = incomingKeys.every(k => allowedKeysForResellerProducts.includes(k));
@@ -342,8 +343,11 @@ export async function PUT(
     }
 
     revalidateTag(CACHE_TAGS.products, 'max');
-    revalidatePath('/', 'layout');
+    revalidatePath('/', 'page');
     revalidatePath('/shop', 'page');
+    if (updatedProduct?.slug) {
+      revalidatePath(`/product/${updatedProduct.slug}`, 'page');
+    }
     await purgeProductCache({ productId: updatedProduct?._id?.toString(), slug: updatedProduct?.slug }).catch(() => {});
 
     return NextResponse.json(updatedProduct);
@@ -444,7 +448,7 @@ export async function DELETE(
 
     try {
       revalidateTag(CACHE_TAGS.products, 'max');
-      revalidatePath('/', 'layout');
+      revalidatePath('/', 'page');
       revalidatePath('/shop', 'page');
       await purgeProductCache({ slug: typeof slug === "string" ? slug : undefined, includeMother: true }).catch(() => {});
     } catch (revalidateError) {

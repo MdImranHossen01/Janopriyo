@@ -191,6 +191,7 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
       color: selectedColor || undefined,
       size: selectedSize || undefined,
       uploadedBy: product.uploadedBy ? String(product.uploadedBy) : null,
+      isFreeDelivery: Boolean((product as any).isFreeDelivery),
     };
 
     await validateAndAddToCart({

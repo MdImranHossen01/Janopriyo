@@ -111,6 +111,7 @@ export default function ProductCardV1({ product: initialProduct, isFlashSale, pr
       quantity: 1,
       image: product.images?.[0],
       uploadedBy: product.uploadedBy ? String(product.uploadedBy) : null,
+      isFreeDelivery: Boolean((product as any).isFreeDelivery),
     };
 
 
