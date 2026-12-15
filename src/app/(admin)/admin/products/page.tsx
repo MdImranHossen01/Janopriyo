@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useState, useEffect, useRef, Suspense } from 'react';
 import Image from 'next/image';
+import { BulkProductUploadModal } from '@/components/admin/BulkProductUploadModal';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -20,6 +21,7 @@ import {
   Search, 
   DatabaseZap, 
   Download, 
+  Upload,
   MoreHorizontal,
   Layers,
   ChevronDown,
@@ -141,6 +143,7 @@ function ProductsContent() {
   const [submittingToMother, setSubmittingToMother] = useState(false);
   const [togglingApprovalId, setTogglingApprovalId] = useState<string | null>(null);
   const [togglingFreeDeliveryId, setTogglingFreeDeliveryId] = useState<string | null>(null);
+  const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
 
   const limit = 10;
 
@@ -942,7 +945,16 @@ function ProductsContent() {
             Manage your product catalog, size/color variant stocks, batches, and pricing.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setBulkUploadOpen(true)}
+            className="flex items-center gap-1.5 h-8 text-xs font-semibold"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Bulk Upload
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -2074,6 +2086,14 @@ function ProductsContent() {
           </Button>
         </div>
       )}
+
+      <BulkProductUploadModal
+        open={bulkUploadOpen}
+        onOpenChange={setBulkUploadOpen}
+        onSuccess={() => fetchProducts(undefined, 1, activeTab, resellerFilter, search)}
+        includeFreeDelivery={true}
+        includeMultiTenant={true}
+      />
     </div>
   );
 }
