@@ -32,6 +32,7 @@ interface BulkProductUploadModalProps {
   onSuccess: () => void;
   includeFreeDelivery?: boolean;
   includeMultiTenant?: boolean;
+  apiEndpoint?: string;
 }
 
 const CHUNK_SIZE = 50;
@@ -42,6 +43,7 @@ export function BulkProductUploadModal({
   onSuccess,
   includeFreeDelivery = false,
   includeMultiTenant = true,
+  apiEndpoint = '/api/products/bulk',
 }: BulkProductUploadModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [fileName, setFileName] = useState('');
@@ -103,7 +105,7 @@ export function BulkProductUploadModal({
         const chunk = products.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
         const isFinalBatch = i === totalChunks - 1;
 
-        const res = await fetch('/api/products/bulk', {
+        const res = await fetch(apiEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

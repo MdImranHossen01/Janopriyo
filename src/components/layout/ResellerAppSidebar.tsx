@@ -22,6 +22,8 @@ import {
   CreditCard,
   BarChart3,
   Home,
+  Pin,
+  PinOff,
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
@@ -241,7 +243,7 @@ function ResellerNavCollapsibleItem({
             <SidebarMenuButton
               tooltip={item.title}
               isActive={isParentActive}
-              className={`h-10 rounded-xl px-3 transition-all duration-200 ${
+              className={`h-10 rounded-xl px-3 transition-all duration-200 group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:mx-auto ${
                 isParentActive
                   ? "!bg-primary !text-white font-bold shadow-md shadow-primary/30 data-active:!bg-primary data-active:!text-white data-[active=true]:!bg-primary data-[active=true]:!text-white"
                   : "text-slate-300 hover:text-white hover:bg-slate-800/60"
@@ -250,10 +252,10 @@ function ResellerNavCollapsibleItem({
           }
         >
           {item.icon && <item.icon className={`h-5 w-5 shrink-0 ${isParentActive ? "!text-white" : "text-slate-300"}`} />}
-          <span className={`text-sm font-medium tracking-tight ml-1.5 ${isParentActive ? "!text-white font-bold" : "text-slate-200"}`}>
+          <span className={`text-sm font-medium tracking-tight ml-1.5 truncate group-data-[collapsible=icon]:hidden ${isParentActive ? "!text-white font-bold" : "text-slate-200"}`}>
             {item.title}
           </span>
-          <ChevronRight className={`ml-auto h-4 w-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 ${isParentActive ? "!text-white opacity-90" : "text-slate-400 opacity-70"}`} />
+          <ChevronRight className={`ml-auto h-4 w-4 transition-transform duration-200 group-data-[collapsible=icon]:hidden group-data-[state=open]/collapsible:rotate-90 ${isParentActive ? "!text-white opacity-90" : "text-slate-400 opacity-70"}`} />
         </CollapsibleTrigger>
         <CollapsibleContent>
           <SidebarMenuSub className="ml-4 pl-2 border-l border-slate-800/80 my-1 space-y-1">
@@ -329,6 +331,7 @@ function NavMainWithSearchParams({
 export function ResellerAppSidebar({ basePath, ...props }: React.ComponentProps<typeof Sidebar> & { basePath?: string }) {
   const pathname = usePathname()
   const { data: session } = useSession()
+  const { open, toggleSidebar } = useSidebar()
   const user = session?.user
   const navItems = buildNav(basePath)
 
@@ -364,22 +367,22 @@ export function ResellerAppSidebar({ basePath, ...props }: React.ComponentProps<
     : "/"
 
   return (
-    <Sidebar {...props} className="border-r border-slate-800/80 bg-[#0a152e] text-slate-100">
-      <SidebarHeader className="border-b border-slate-800/80 h-14 px-3.5 flex flex-row items-center justify-center bg-[#0a152e]">
+    <Sidebar collapsible="icon" expandOnHover {...props} className="border-r border-slate-800/80 bg-[#0a152e] text-slate-100">
+      <SidebarHeader className="border-b border-slate-800/80 h-14 px-3.5 flex flex-row items-center justify-between gap-1 bg-[#0a152e] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-1.5">
         <a
           href={storeHomeUrl}
-          className="flex items-center justify-center gap-2.5 min-w-0 max-w-full hover:opacity-90 transition-opacity mx-auto group"
+          className="flex items-center justify-center gap-2.5 min-w-0 max-w-full hover:opacity-90 transition-opacity group"
           title="Visit Store Home Page"
         >
           {storeLogo ? (
             <div className="flex items-center justify-center gap-2.5 min-w-0">
-              <div className="relative h-8 w-auto max-w-[120px] flex items-center justify-center shrink-0">
+              <div className="relative h-8 w-auto max-w-[110px] group-data-[collapsible=icon]:max-w-8 group-data-[collapsible=icon]:w-8 flex items-center justify-center shrink-0">
                 <Image
                   src={storeLogo}
                   alt="Store Logo"
-                  width={120}
+                  width={110}
                   height={32}
-                  className="max-h-8 max-w-[120px] w-auto h-auto object-contain"
+                  className="max-h-8 max-w-[110px] group-data-[collapsible=icon]:max-w-8 w-auto h-auto object-contain"
                   unoptimized
                 />
               </div>
@@ -398,6 +401,14 @@ export function ResellerAppSidebar({ basePath, ...props }: React.ComponentProps<
             </div>
           )}
         </a>
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          className="hidden md:flex items-center justify-center p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/70 transition-colors shrink-0 group-data-[collapsible=icon]:hidden"
+          title={open ? "Unpin sidebar (auto-hide on hover)" : "Pin sidebar open"}
+        >
+          {open ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+        </button>
       </SidebarHeader>
 
       <SidebarContent className="gap-0 bg-[#0a152e] scrollbar-thin scrollbar-thumb-slate-800">
@@ -406,9 +417,9 @@ export function ResellerAppSidebar({ basePath, ...props }: React.ComponentProps<
         </Suspense>
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-slate-800/80 p-2.5 bg-[#081024]">
+      <SidebarFooter className="border-t border-slate-800/80 p-2.5 bg-[#081024] group-data-[collapsible=icon]:px-1.5">
         {/* User Profile Mini Footer */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between group-data-[collapsible=icon]:justify-center">
           <div className="flex items-center gap-2 min-w-0">
             <Avatar className="h-7 w-7 border border-slate-700 shrink-0">
               <AvatarImage src={storeLogo || user?.image || ""} alt={storeName || user?.name || "Reseller"} />
@@ -416,7 +427,7 @@ export function ResellerAppSidebar({ basePath, ...props }: React.ComponentProps<
                 {(storeName || user?.name || "RS").slice(0, 2).toUpperCase()}
               </AvatarFallback>
             </Avatar>
-            <div className="min-w-0">
+            <div className="min-w-0 group-data-[collapsible=icon]:hidden">
               <p className="text-xs font-bold text-slate-100 truncate max-w-[125px]">
                 {storeName || user?.name || "Reseller Partner"}
               </p>
@@ -439,7 +450,7 @@ export function ResellerAppSidebar({ basePath, ...props }: React.ComponentProps<
           </div>
           <button
             onClick={() => handleSignOut('/login')}
-            className="p-1 text-slate-400 hover:text-rose-400 hover:bg-slate-800/60 rounded-lg transition-colors shrink-0"
+            className="p-1 text-slate-400 hover:text-rose-400 hover:bg-slate-800/60 rounded-lg transition-colors shrink-0 group-data-[collapsible=icon]:hidden"
             title="Log Out"
           >
             <LogOut className="h-3.5 w-3.5" />

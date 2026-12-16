@@ -41,9 +41,9 @@ export default function StorefrontResellerLayout({ children }: { children: React
   if (!['reseller', 'admin', 'super_admin'].includes(role)) return null;
 
   return (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={false}>
       <ResellerAppSidebar basePath="/reseller-dashboard" />
-      <SidebarInset>
+      <SidebarInset className="min-w-0 overflow-x-hidden">
         <ResellerTopbar />
         <main className="flex-1 items-start gap-4 px-[2px] pt-6 pb-24 md:px-4 md:py-6 md:gap-8 md:pb-8">
           {children}

@@ -13,8 +13,9 @@ import {
 import {
   Plus, Edit, Trash, Loader2, Search, Package, RefreshCw,
   MoreHorizontal, ChevronDown, ChevronRight, PackagePlus, Store,
-  Layers, CheckCircle2, Clock, Eye, EyeOff, Copy
+  Layers, CheckCircle2, Clock, Eye, EyeOff, Copy, Upload
 } from 'lucide-react';
+import { BulkProductUploadModal } from '@/components/admin/BulkProductUploadModal';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -58,6 +59,7 @@ function ProductsContent() {
   const [syncing, setSyncing] = useState(false);
   const [togglingPublishId, setTogglingPublishId] = useState<string | null>(null);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+  const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
 
   // Add Stock Modal State
   const [addStockModalOpen, setAddStockModalOpen] = useState(false);
@@ -348,7 +350,15 @@ function ProductsContent() {
           <h2 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight">Personal Products</h2>
           <p className="text-muted-foreground text-xs sm:text-sm">Manage your personal product catalog ({pagination.total} total)</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline" size="sm"
+            onClick={() => setBulkUploadOpen(true)}
+            className="flex items-center gap-1.5 h-8 text-xs font-semibold"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Bulk Upload
+          </Button>
           <Button
             variant="outline" size="sm"
             onClick={syncOwnProducts} disabled={syncing}
@@ -1010,6 +1020,15 @@ function ProductsContent() {
           </Button>
         </div>
       )}
+
+      <BulkProductUploadModal
+        open={bulkUploadOpen}
+        onOpenChange={setBulkUploadOpen}
+        onSuccess={() => fetchProducts(undefined, 1, activeTab)}
+        includeFreeDelivery={true}
+        includeMultiTenant={true}
+        apiEndpoint="/api/reseller/products/bulk"
+      />
     </div>
   );
 }
