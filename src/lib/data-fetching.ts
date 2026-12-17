@@ -401,6 +401,22 @@ export const sanitizePublicSettings = (settings: any) => {
   delete safe.courierConfig;
   delete safe.superAdminNote;
 
+  if (safe.messagingConfig) {
+    safe.messagingConfig = {
+      enabled: Boolean(safe.messagingConfig.enabled),
+      websiteLiveChat: Boolean(safe.messagingConfig.websiteLiveChat),
+      messenger: Boolean(safe.messagingConfig.messenger),
+      instagram: Boolean(safe.messagingConfig.instagram),
+      whatsapp: Boolean(safe.messagingConfig.whatsapp),
+      aiAutoReply: Boolean(safe.messagingConfig.aiAutoReply),
+      fbCommentAutoReply: Boolean(safe.messagingConfig.fbCommentAutoReply),
+      welcomeMessage: safe.messagingConfig.welcomeMessage || 'আসসালামু আলাইকুম! কীভাবে সাহায্য করতে পারি?',
+      pusherKey: safe.messagingConfig.pusherKey || '',
+      pusherCluster: safe.messagingConfig.pusherCluster || 'ap2',
+      supportOnline: safe.messagingConfig.supportOnline !== false,
+    };
+  }
+
   if (safe.paymentConfig) {
     safe.paymentConfig = {
       activeMethod: safe.paymentConfig.activeMethod,

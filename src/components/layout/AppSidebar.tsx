@@ -24,6 +24,7 @@ import {
   LogOut,
   Pin,
   PinOff,
+  MessageSquare,
 } from "lucide-react"
 import { Logo } from "@/components/ui/logo"
 import { useSettings } from "@/components/SettingsProvider"
@@ -66,6 +67,11 @@ const data = {
         {
           title: "Notifications",
           url: "/admin/notifications",
+        },
+        {
+          title: "Unified Inbox",
+          url: "/admin/inbox",
+          requiresUnifiedInbox: true,
         }
       ],
     },
@@ -521,12 +527,14 @@ function NavMain({
   searchParams,
   role,
   showVercelUsage,
+  showUnifiedInbox,
 }: {
   items: typeof data.navMain;
   pathname: string;
   searchParams: ReturnType<typeof useSearchParams> | null;
   role?: string;
   showVercelUsage?: boolean;
+  showUnifiedInbox?: boolean;
 }) {
   const { setOpenMobile, isMobile } = useSidebar()
 
@@ -551,7 +559,8 @@ function NavMain({
     "/admin/blogs",
     "/admin/subscribers",
     "/admin/fraud-checker",
-    "/admin/marketing"
+    "/admin/marketing",
+    "/admin/inbox"
   ];
 
   const filteredItems = items.map(item => ({
@@ -559,6 +568,7 @@ function NavMain({
     items: item.items.filter((subItem: any) => {
       if (subItem.superOnly && role !== 'super_admin') return false;
       if (subItem.requiresVercelUsage && !showVercelUsage) return false;
+      if (subItem.requiresUnifiedInbox && !showUnifiedInbox) return false;
       if (isLimitedStaff) {
         return allowedPrefixes.some(prefix => subItem.url === prefix || subItem.url.startsWith(prefix + "/") || subItem.url.startsWith(prefix + "?"));
       }
@@ -594,14 +604,16 @@ function NavMainWithSearchParams({
   pathname,
   role,
   showVercelUsage,
+  showUnifiedInbox,
 }: {
   items: typeof data.navMain;
   pathname: string;
   role?: string;
   showVercelUsage?: boolean;
+  showUnifiedInbox?: boolean;
 }) {
   const searchParams = useSearchParams();
-  return <NavMain items={items} pathname={pathname} searchParams={searchParams} role={role} showVercelUsage={showVercelUsage} />;
+  return <NavMain items={items} pathname={pathname} searchParams={searchParams} role={role} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} />;
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -615,10 +627,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const [showVercelUsage, setShowVercelUsage] = React.useState<boolean>(
     Boolean(settings?.vercelUsageConfig?.showToAdmin)
   )
+  const [showUnifiedInbox, setShowUnifiedInbox] = React.useState<boolean>(
+    Boolean(settings?.messagingConfig?.enabled)
+  )
 
   React.useEffect(() => {
     setShowVercelUsage(Boolean(settings?.vercelUsageConfig?.showToAdmin))
-  }, [settings?.vercelUsageConfig?.showToAdmin])
+    setShowUnifiedInbox(Boolean(settings?.messagingConfig?.enabled))
+  }, [settings?.vercelUsageConfig?.showToAdmin, settings?.messagingConfig?.enabled])
 
   React.useEffect(() => {
     const syncUsageVisibility = async () => {
@@ -627,6 +643,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         if (res.ok) {
           const d = await res.json()
           setShowVercelUsage(Boolean(d?.vercelUsageConfig?.showToAdmin))
+          setShowUnifiedInbox(Boolean(d?.messagingConfig?.enabled))
         }
       } catch {
         // Ignore transient errors
@@ -670,8 +687,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
 
       <SidebarContent className="gap-0 bg-[#0a152e] scrollbar-thin scrollbar-thumb-slate-800">
-        <React.Suspense fallback={<NavMain items={data.navMain} pathname={pathname} searchParams={null} role={role} showVercelUsage={showVercelUsage} />}>
-          <NavMainWithSearchParams items={data.navMain} pathname={pathname} role={role} showVercelUsage={showVercelUsage} />
+        <React.Suspense fallback={<NavMain items={data.navMain} pathname={pathname} searchParams={null} role={role} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} />}>
+          <NavMainWithSearchParams items={data.navMain} pathname={pathname} role={role} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} />
         </React.Suspense>
       </SidebarContent>
 
