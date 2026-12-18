@@ -376,7 +376,7 @@ export default async function ResellerProductPage({ params, searchParams }: Prop
         />
         <NavbarSelector style={navStyle} />
 
-        <main className="flex-1 w-full max-w-7xl px-2.5 sm:px-4 md:px-6 mx-auto pt-4 pb-12">
+        <main className="flex-1 container mx-auto px-4 pt-4 pb-12">
           {/* Breadcrumb */}
           <div className="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
             <Link href="/" className="hover:text-primary transition-colors">Home</Link>
