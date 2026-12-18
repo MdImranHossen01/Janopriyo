@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Star } from 'lucide-react';
 import Image from 'next/image';
 import { generateHtml } from '@/lib/server-html';
-import { useAppDispatch } from '@/store/hooks';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { addToCart } from '@/store/slices/cartSlice';
 import { toast } from 'sonner';
 import { fbEvent } from '@/lib/fpixel';
@@ -12,9 +12,68 @@ import { ttEvent } from '@/lib/tiktok';
 
 export default function ProductShowcase({ content, productShowcaseCount }: { content: any; productShowcaseCount?: number }) {
   const dispatch = useAppDispatch();
+  const cartItems = useAppSelector((state) => state.cart.items);
   const [descExpanded, setDescExpanded] = useState(false);
   const [descOverflows, setDescOverflows] = useState(false);
   const descRef = useRef<HTMLDivElement | null>(null);
+
+  const variants = useMemo(
+    () => (Array.isArray(content.variants) ? content.variants : []),
+    [content.variants]
+  );
+  const uniqueColors = useMemo(
+    () => Array.from(new Set(variants.map((v: any) => v.color).filter(Boolean))) as string[],
+    [variants]
+  );
+  const defaultVariant = useMemo(
+    () => variants.find((v: any) => (v.stock ?? 0) > 0) || variants[0] || null,
+    [variants]
+  );
+  const [selectedColor, setSelectedColor] = useState<string>(defaultVariant?.color || '');
+  const [selectedSize, setSelectedSize] = useState<string>(defaultVariant?.size || '');
+
+  useEffect(() => {
+    setSelectedColor(defaultVariant?.color || '');
+    setSelectedSize(defaultVariant?.size || '');
+  }, [content.productId, defaultVariant?.color, defaultVariant?.size]);
+
+  const availableSizes = useMemo(() => {
+    const filtered = selectedColor
+      ? variants.filter((v: any) => v.color === selectedColor)
+      : variants;
+    return Array.from(new Set(filtered.map((v: any) => v.size).filter(Boolean))) as string[];
+  }, [variants, selectedColor]);
+
+  const activeVariant = useMemo(() => {
+    if (variants.length === 0) return null;
+    return (
+      variants.find(
+        (v: any) =>
+          (!selectedColor || v.color === selectedColor) &&
+          (!selectedSize || v.size === selectedSize)
+      ) ||
+      variants.find((v: any) => !selectedColor || v.color === selectedColor) ||
+      variants[0]
+    );
+  }, [variants, selectedColor, selectedSize]);
+
+  const displayRegularPrice = Number(
+    activeVariant && activeVariant.price > 0 ? activeVariant.price : content.price || 0
+  );
+  const displaySalePrice =
+    activeVariant && activeVariant.salePrice && activeVariant.salePrice > 0
+      ? Number(activeVariant.salePrice)
+      : !activeVariant && content.salePrice
+      ? Number(content.salePrice)
+      : undefined;
+  const displayUnitPrice = Number(displaySalePrice || displayRegularPrice || 0);
+  const displayImage =
+    (activeVariant?.image && !String(activeVariant.image).includes('product-placeholder')
+      ? activeVariant.image
+      : '') ||
+    content.image ||
+    content.productImage ||
+    '';
 
   const rawDesc = content.shortDescription || content.description || '';
   const renderedDescHtml = useMemo(() => (rawDesc ? generateHtml(rawDesc) : ''), [rawDesc]);
@@ -56,7 +115,7 @@ export default function ProductShowcase({ content, productShowcaseCount }: { con
         <div className="relative group">
           <div className="absolute -inset-4 bg-primary/10 rounded-[3rem] blur-2xl group-hover:bg-primary/20 transition-all" />
           {(() => {
-            const rawImg = content.image || content.productImage || '';
+            const rawImg = displayImage;
             const resolvedImg = rawImg && !String(rawImg).includes('product-placeholder') ? rawImg : '';
             return resolvedImg ? (
               <Image
@@ -97,12 +156,81 @@ export default function ProductShowcase({ content, productShowcaseCount }: { con
               {content.title}
             </h2>
             <div className="flex items-baseline gap-4">
-              <span className="text-4xl font-black text-primary">৳{content.salePrice || content.price}</span>
-              {content.salePrice && content.salePrice < content.price && (
-                <span className="text-2xl text-muted-foreground line-through opacity-50 font-bold">৳{content.price}</span>
+              <span className="text-4xl font-black text-primary">৳{displayUnitPrice}</span>
+              {displaySalePrice && displaySalePrice < displayRegularPrice && (
+                <span className="text-2xl text-muted-foreground line-through opacity-50 font-bold">৳{displayRegularPrice}</span>
               )}
             </div>
           </div>
+
+          {(uniqueColors.length > 0 || availableSizes.length > 0) && (
+            <div className="space-y-4">
+              {uniqueColors.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    কালার (Color): <span className="text-foreground">{selectedColor}</span>
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {uniqueColors.map((color) => {
+                      const hasStock = variants.some((v: any) => v.color === color && (v.stock ?? 0) > 0);
+                      const isSelected = selectedColor === color;
+                      return (
+                        <button
+                          key={color}
+                          type="button"
+                          onClick={() => {
+                            setSelectedColor(color);
+                            const matchingSizes = variants.filter((v: any) => v.color === color);
+                            const firstInStock = matchingSizes.find((v: any) => (v.stock ?? 0) > 0) || matchingSizes[0];
+                            if (firstInStock?.size) setSelectedSize(firstInStock.size);
+                          }}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                            isSelected
+                              ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                              : 'bg-background text-foreground border-border hover:border-primary/60'
+                          } ${!hasStock ? 'opacity-50 line-through' : ''}`}
+                        >
+                          {color}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {availableSizes.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    সাইজ (Size): <span className="text-foreground">{selectedSize}</span>
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {availableSizes.map((size) => {
+                      const matched = variants.find(
+                        (v: any) => (!selectedColor || v.color === selectedColor) && v.size === size
+                      );
+                      const inStock = matched ? (matched.stock ?? 0) > 0 : true;
+                      const isSelected = selectedSize === size;
+                      return (
+                        <button
+                          key={size}
+                          type="button"
+                          disabled={!inStock}
+                          onClick={() => setSelectedSize(size)}
+                          className={`min-w-[2.75rem] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                            isSelected
+                              ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                              : 'bg-background text-foreground border-border hover:border-primary/60'
+                          } ${!inStock ? 'opacity-40 line-through cursor-not-allowed' : ''}`}
+                        >
+                          {size}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {renderedDescHtml && (
             <div className="space-y-1.5">
@@ -141,12 +269,16 @@ export default function ProductShowcase({ content, productShowcaseCount }: { con
             </div>
           )}
 
-          <div className="pt-4 flex flex-wrap gap-4">
+          <div className="pt-2 flex flex-nowrap sm:flex-wrap items-center gap-2.5 sm:gap-3">
              <a 
                href="#order" 
                onClick={(e) => {
                  e.preventDefault();
-                 const unitPrice = Number(content.salePrice || content.price || 0);
+                 if (activeVariant && (activeVariant.stock ?? 0) <= 0) {
+                   toast.error('এই ভ্যারিয়েন্টটি বর্তমানে স্টক আউট। অন্য সাইজ বা কালার সিলেক্ট করুন।');
+                   return;
+                 }
+                 const unitPrice = displayUnitPrice;
                  if (content.productId && !(typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'))) {
                    const addToCartPayload = {
                      content_ids: [content.productId],
@@ -163,28 +295,49 @@ export default function ProductShowcase({ content, productShowcaseCount }: { con
                    detail: {
                      productId: content.productId,
                      productName: content.title,
-                     price: content.salePrice || content.price,
-                     productImage: content.image
+                     price: unitPrice,
+                     productImage: displayImage,
+                     isFreeDelivery: content.isFreeDelivery,
+                     variants,
+                     selectedColor: selectedColor || '',
+                     selectedSize: selectedSize || '',
                    }
                  }));
                  setTimeout(() => {
                    document.getElementById('order')?.scrollIntoView({ behavior: 'smooth' });
                  }, 100);
                }}
-               className="inline-flex items-center justify-center w-full md:w-auto bg-gray-900 text-white h-14 px-12 rounded-2xl font-black text-lg hover:bg-primary transition-colors shadow-lg"
+               className="inline-flex items-center justify-center flex-1 sm:flex-none bg-primary text-primary-foreground h-10 sm:h-11 px-4 sm:px-7 rounded-xl font-bold text-xs sm:text-sm hover:bg-primary/90 transition-colors shadow-sm whitespace-nowrap"
              >
                Order Now
              </a>
              {productShowcaseCount && productShowcaseCount > 1 && (
                <button
+                 type="button"
                  onClick={() => {
+                   if (activeVariant && (activeVariant.stock ?? 0) <= 0) {
+                     toast.error('এই ভ্যারিয়েন্টটি বর্তমানে স্টক আউট। অন্য সাইজ বা কালার সিলেক্ট করুন।');
+                     return;
+                   }
+                   const existing = cartItems.find(
+                     (item: any) =>
+                       item.productId === content.productId &&
+                       (item.color || '') === (selectedColor || '') &&
+                       (item.size || '') === (selectedSize || '')
+                   );
+                   if (existing) {
+                     toast.info('Already added to cart');
+                     return;
+                   }
                    dispatch(addToCart({
                      productId: content.productId,
                      name: content.title,
-                     price: content.salePrice || content.price,
-                     basePrice: content.price,
+                     price: displayUnitPrice,
+                     basePrice: displayRegularPrice,
                      quantity: 1,
-                     image: content.image
+                     color: selectedColor || undefined,
+                     size: selectedSize || undefined,
+                     image: displayImage
                    }));
                    
                    // Add To Cart Pixel Tracking
@@ -192,13 +345,13 @@ export default function ProductShowcase({ content, productShowcaseCount }: { con
                      content_ids: [content.productId],
                      content_name: content.title,
                      content_type: 'product',
-                     value: content.salePrice || content.price,
+                     value: displayUnitPrice,
                      currency: 'BDT',
                      num_items: 1,
                      contents: [{
                        id: content.productId,
                        quantity: 1,
-                       item_price: content.salePrice || content.price
+                       item_price: displayUnitPrice
                      }]
                    };
                    fbEvent('AddToCart', addToCartPayload, { em: '', ph: '' });
@@ -209,14 +362,18 @@ export default function ProductShowcase({ content, productShowcaseCount }: { con
                      detail: {
                        productId: content.productId,
                        productName: content.title,
-                       price: content.salePrice || content.price,
-                       productImage: content.image
+                       price: displayUnitPrice,
+                       productImage: displayImage,
+                       isFreeDelivery: content.isFreeDelivery,
+                       variants,
+                       selectedColor: selectedColor || '',
+                       selectedSize: selectedSize || '',
                      }
                    }));
                    
                    toast.success(`"${content.title}" added to cart!`);
                  }}
-                 className="inline-flex items-center justify-center w-full md:w-auto border-2 border-gray-900 text-gray-900 h-14 px-10 rounded-2xl font-black text-lg hover:bg-gray-100 transition-colors"
+                 className="inline-flex items-center justify-center flex-1 sm:flex-none border border-foreground text-foreground h-10 sm:h-11 px-4 sm:px-6 rounded-xl font-bold text-xs sm:text-sm hover:bg-muted transition-colors whitespace-nowrap"
                >
                  Add to Cart
                </button>

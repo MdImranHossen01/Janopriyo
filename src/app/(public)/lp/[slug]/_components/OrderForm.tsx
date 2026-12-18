@@ -70,7 +70,22 @@ interface ProductSummaryCardProps {
     productName: string;
     price: number;
     productImage: string;
+    variants?: any[];
   };
+  availableProducts?: Array<{
+    productId: string;
+    productName: string;
+    price: number;
+    productImage: string;
+    isFreeDelivery?: boolean;
+    variants?: any[];
+  }>;
+  onSelectProduct: (prod: any) => void;
+  selectedColor: string;
+  setSelectedColor: (c: string) => void;
+  selectedSize: string;
+  setSelectedSize: (s: string) => void;
+  displayImage: string;
   basePrice: number;
   showQuantity: boolean;
   quantity: number;
@@ -79,18 +94,76 @@ interface ProductSummaryCardProps {
 
 function ProductSummaryCard({
   selectedProduct,
+  availableProducts = [],
+  onSelectProduct,
+  selectedColor,
+  setSelectedColor,
+  selectedSize,
+  setSelectedSize,
+  displayImage,
   basePrice,
   showQuantity,
   quantity,
   setQuantity
 }: ProductSummaryCardProps) {
+  const [showPicker, setShowPicker] = useState(false);
+  const variants = Array.isArray(selectedProduct.variants) ? selectedProduct.variants : [];
+  const uniqueColors = Array.from(new Set(variants.map((v: any) => v.color).filter(Boolean))) as string[];
+  const availableSizes = Array.from(
+    new Set(
+      (selectedColor ? variants.filter((v: any) => v.color === selectedColor) : variants)
+        .map((v: any) => v.size)
+        .filter(Boolean)
+    )
+  ) as string[];
+
+  if (!selectedProduct.productId) {
+    return (
+      <div className="space-y-3">
+        <div className="rounded-2xl border-2 border-dashed border-primary/40 bg-primary/5 p-4 text-center space-y-1">
+          <p className="text-sm font-bold text-foreground">কোনো প্রোডাক্ট সিলেক্ট করা হয়নি</p>
+          <p className="text-xs text-muted-foreground">
+            অর্ডার করতে নিচ থেকে অথবা উপরের প্রোডাক্ট লিস্ট থেকে একটি প্রোডাক্ট সিলেক্ট করুন
+          </p>
+        </div>
+        {availableProducts.length > 0 && (
+          <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+            {availableProducts.map((prod) => (
+              <button
+                key={prod.productId}
+                type="button"
+                onClick={() => onSelectProduct(prod)}
+                className="w-full flex items-center gap-3 p-2.5 rounded-xl border border-border bg-background hover:border-primary hover:bg-primary/5 transition-all text-left"
+              >
+                <div className="h-12 w-12 relative rounded-lg overflow-hidden bg-muted shrink-0 flex items-center justify-center">
+                  {prod.productImage && !String(prod.productImage).includes('product-placeholder') ? (
+                    <Image src={prod.productImage} alt={prod.productName || 'Product'} fill unoptimized className="object-cover" />
+                  ) : (
+                    <ShoppingCart className="h-4 w-4 text-muted-foreground/50" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-bold text-foreground line-clamp-1">{prod.productName}</p>
+                  <p className="text-xs font-black text-primary">৳{prod.price}</p>
+                </div>
+                <span className="text-[11px] font-bold text-primary shrink-0 px-2 py-1 rounded-lg bg-primary/10">
+                  সিলেক্ট
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="flex gap-4">
-        <div className="h-20 w-20 relative bg-slate-50 rounded-2xl overflow-hidden border border-slate-100 shrink-0 flex items-center justify-center">
-          {selectedProduct.productImage && !String(selectedProduct.productImage).includes('product-placeholder') ? (
+        <div className="h-20 w-20 relative bg-muted/40 rounded-2xl overflow-hidden border border-border shrink-0 flex items-center justify-center">
+          {displayImage && !String(displayImage).includes('product-placeholder') ? (
             <Image
-              src={selectedProduct.productImage}
+              src={displayImage}
               alt={selectedProduct.productName || 'Product'}
               fill
               unoptimized
@@ -100,13 +173,124 @@ function ProductSummaryCard({
             <ShoppingCart className="h-6 w-6 text-muted-foreground/50" />
           )}
         </div>
-        <div className="flex-1 space-y-1">
-          <h3 className="font-bold text-slate-800 dark:text-zinc-100 text-sm leading-tight line-clamp-2">
+        <div className="flex-1 space-y-1 min-w-0">
+          <h3 className="font-bold text-foreground text-sm leading-tight line-clamp-2">
             {selectedProduct.productName}
           </h3>
-          <p className="text-primary font-black">৳{basePrice}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-primary font-black">৳{basePrice}</p>
+            {availableProducts.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setShowPicker((v) => !v)}
+                className="text-[11px] font-bold text-primary hover:underline"
+              >
+                {showPicker ? 'বন্ধ করুন' : 'পরিবর্তন করুন'}
+              </button>
+            )}
+          </div>
         </div>
       </div>
+
+      {showPicker && availableProducts.length > 1 && (
+        <div className="space-y-1.5 max-h-52 overflow-y-auto p-2 rounded-xl border border-border bg-muted/20">
+          {availableProducts.map((prod) => {
+            const isCurrent = prod.productId === selectedProduct.productId;
+            return (
+              <button
+                key={prod.productId}
+                type="button"
+                onClick={() => {
+                  onSelectProduct(prod);
+                  setShowPicker(false);
+                }}
+                className={`w-full flex items-center gap-2.5 p-2 rounded-lg border text-left transition-all ${
+                  isCurrent ? 'border-primary bg-primary/10' : 'border-transparent hover:bg-background'
+                }`}
+              >
+                <div className="h-10 w-10 relative rounded-md overflow-hidden bg-muted shrink-0">
+                  {prod.productImage && !String(prod.productImage).includes('product-placeholder') ? (
+                    <Image src={prod.productImage} alt={prod.productName || 'Product'} fill unoptimized className="object-cover" />
+                  ) : null}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-bold text-foreground line-clamp-1">{prod.productName}</p>
+                  <p className="text-[11px] font-black text-primary">৳{prod.price}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {(uniqueColors.length > 0 || availableSizes.length > 0) && (
+        <div className="space-y-3 p-3 rounded-2xl border border-border bg-muted/20">
+          {uniqueColors.length > 0 && (
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-bold text-muted-foreground">
+                কালার: <span className="text-foreground">{selectedColor}</span>
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {uniqueColors.map((color) => {
+                  const hasStock = variants.some((v: any) => v.color === color && (v.stock ?? 0) > 0);
+                  const isSelected = selectedColor === color;
+                  return (
+                    <button
+                      key={color}
+                      type="button"
+                      onClick={() => {
+                        setSelectedColor(color);
+                        const matching = variants.filter((v: any) => v.color === color);
+                        const firstInStock = matching.find((v: any) => (v.stock ?? 0) > 0) || matching[0];
+                        if (firstInStock?.size) setSelectedSize(firstInStock.size);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${
+                        isSelected
+                          ? 'bg-primary text-primary-foreground border-primary'
+                          : 'bg-background text-foreground border-border hover:border-primary/60'
+                      } ${!hasStock ? 'opacity-50 line-through' : ''}`}
+                    >
+                      {color}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {availableSizes.length > 0 && (
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-bold text-muted-foreground">
+                সাইজ: <span className="text-foreground">{selectedSize}</span>
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {availableSizes.map((size) => {
+                  const matched = variants.find(
+                    (v: any) => (!selectedColor || v.color === selectedColor) && v.size === size
+                  );
+                  const inStock = matched ? (matched.stock ?? 0) > 0 : true;
+                  const isSelected = selectedSize === size;
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      disabled={!inStock}
+                      onClick={() => setSelectedSize(size)}
+                      className={`min-w-[2.25rem] px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${
+                        isSelected
+                          ? 'bg-primary text-primary-foreground border-primary'
+                          : 'bg-background text-foreground border-border hover:border-primary/60'
+                      } ${!inStock ? 'opacity-40 line-through cursor-not-allowed' : ''}`}
+                    >
+                      {size}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {showQuantity && (
         <div className="flex items-center justify-between bg-slate-50 dark:bg-zinc-900/30 p-3 rounded-2xl border">
@@ -262,34 +446,72 @@ export default function OrderForm({
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [applyingCoupon, setApplyingCoupon] = useState(false);
 
+  const availableProducts = Array.isArray(content.availableProducts) ? content.availableProducts : [];
+  const initialProductId = content.requireExplicitSelection ? '' : (content.productId || '');
+  const initialVariants = !content.requireExplicitSelection && Array.isArray(content.variants) ? content.variants : [];
+  const initialDefaultVariant = initialVariants.find((v: any) => (v.stock ?? 0) > 0) || initialVariants[0] || null;
+
   // Selected Product State (for pages with multiple products)
   const [selectedProduct, setSelectedProduct] = useState({
-    productId: content.productId,
-    productName: content.productName,
-    price: content.price,
-    productImage: content.productImage
+    productId: initialProductId,
+    productName: initialProductId ? (content.productName || '') : '',
+    price: initialProductId ? (content.price || 0) : 0,
+    productImage: initialProductId ? (content.productImage || '') : '',
+    isFreeDelivery: initialProductId ? (content.isFreeDelivery as boolean | undefined) : false,
+    variants: initialVariants as any[],
   });
+  const [selectedColor, setSelectedColor] = useState<string>(initialDefaultVariant?.color || '');
+  const [selectedSize, setSelectedSize] = useState<string>(initialDefaultVariant?.size || '');
+
+  const applySelectedProduct = (prod: any) => {
+    const vars = Array.isArray(prod.variants) ? prod.variants : [];
+    const defVar = vars.find((v: any) => (v.stock ?? 0) > 0) || vars[0] || null;
+    setSelectedProduct({
+      productId: prod.productId || '',
+      productName: prod.productName || '',
+      price: prod.price || 0,
+      productImage: prod.productImage || '',
+      isFreeDelivery: prod.isFreeDelivery,
+      variants: vars,
+    });
+    setSelectedColor(prod.selectedColor ?? defVar?.color ?? '');
+    setSelectedSize(prod.selectedSize ?? defVar?.size ?? '');
+    setQuantity(content.defaultQuantity || 1);
+  };
 
   useEffect(() => {
+    if (content.requireExplicitSelection) {
+      setSelectedProduct({
+        productId: '',
+        productName: '',
+        price: 0,
+        productImage: '',
+        isFreeDelivery: false,
+        variants: [],
+      });
+      setSelectedColor('');
+      setSelectedSize('');
+      return;
+    }
+    const vars = Array.isArray(content.variants) ? content.variants : [];
+    const defVar = vars.find((v: any) => (v.stock ?? 0) > 0) || vars[0] || null;
     setSelectedProduct({
       productId: content.productId,
       productName: content.productName,
       price: content.price,
-      productImage: content.productImage
+      productImage: content.productImage,
+      isFreeDelivery: content.isFreeDelivery,
+      variants: vars,
     });
-  }, [content.productId, content.productName, content.price, content.productImage]);
+    setSelectedColor(defVar?.color || '');
+    setSelectedSize(defVar?.size || '');
+  }, [content.productId, content.productName, content.price, content.productImage, content.isFreeDelivery, content.requireExplicitSelection]);
 
   useEffect(() => {
     const handleProductSelect = (e: Event) => {
       const customEvent = e as CustomEvent;
       if (customEvent.detail) {
-        setSelectedProduct({
-          productId: customEvent.detail.productId,
-          productName: customEvent.detail.productName,
-          price: customEvent.detail.price,
-          productImage: customEvent.detail.productImage
-        });
-        setQuantity(content.defaultQuantity || 1);
+        applySelectedProduct(customEvent.detail);
       }
     };
     window.addEventListener('select-lp-product', handleProductSelect);
@@ -368,7 +590,7 @@ export default function OrderForm({
   useEffect(() => {
     if (!selectedProduct.productId || hasTrackedInitiate.current) return;
     if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) return;
-    if (!watchedPhone || watchedPhone.trim().length < 11 || !watchedFullName || watchedFullName.trim().length < 2) return;
+    if (!selectedProduct.productId || !watchedPhone || watchedPhone.trim().length < 11 || !watchedFullName || watchedFullName.trim().length < 2) return;
 
     hasTrackedInitiate.current = true;
 
@@ -408,7 +630,7 @@ export default function OrderForm({
   const submissionSucceededRef = useRef(false);
   useEffect(() => {
     if (!selectedProduct.productId || submissionSucceededRef.current) return;
-    if (!watchedPhone || watchedPhone.trim().length < 11 || !watchedFullName || watchedFullName.trim().length < 2) return;
+    if (!selectedProduct.productId || !watchedPhone || watchedPhone.trim().length < 11 || !watchedFullName || watchedFullName.trim().length < 2) return;
 
     const syncAbandonedCart = async () => {
       try {
@@ -441,8 +663,22 @@ export default function OrderForm({
     return () => clearTimeout(timer);
   }, [watchedFullName, watchedPhone, watchedStreet, watchedDeliveryArea, quantity, selectedProduct]);
 
-  // Pricing calculations
-  const basePrice = selectedProduct.price || 0;
+  // Active variant & pricing calculations
+  const activeVariants = Array.isArray(selectedProduct.variants) ? selectedProduct.variants : [];
+  const activeVariant = activeVariants.length > 0
+    ? (activeVariants.find(
+        (v: any) =>
+          (!selectedColor || v.color === selectedColor) &&
+          (!selectedSize || v.size === selectedSize)
+      ) || activeVariants.find((v: any) => !selectedColor || v.color === selectedColor) || activeVariants[0])
+    : null;
+  const displayImage =
+    (activeVariant?.image && !String(activeVariant.image).includes('product-placeholder')
+      ? activeVariant.image
+      : '') || selectedProduct.productImage || '';
+  const basePrice = Number(
+    (activeVariant && (activeVariant.salePrice || activeVariant.price)) || selectedProduct.price || 0
+  );
   const itemsTotal = basePrice * quantity;
   const freeDeliveryThreshold = settings?.deliveryConfig?.freeDeliveryThreshold ?? settings?.freeDeliveryThreshold ?? 0;
   const isFreeDelivery = freeDeliveryThreshold > 0 && itemsTotal >= freeDeliveryThreshold;
@@ -507,7 +743,12 @@ export default function OrderForm({
 
     // Product ID check
     if (!selectedProduct.productId) {
-      toast.error('দুঃখিত, এই পণ্যের অর্ডার বর্তমানে বন্ধ আছে। (Missing Product ID)');
+      toast.error('অনুগ্রহ করে প্রথমে একটি প্রোডাক্ট সিলেক্ট করুন!');
+      return;
+    }
+
+    if (activeVariant && (activeVariant.stock ?? 0) <= 0) {
+      toast.error('নির্বাচিত ভ্যারিয়েন্টটি বর্তমানে স্টক আউট। অন্য সাইজ বা কালার সিলেক্ট করুন।');
       return;
     }
 
@@ -522,7 +763,9 @@ export default function OrderForm({
           name: selectedProduct.productName || 'Landing Page Product',
           quantity: quantity,
           price: basePrice,
-          image: selectedProduct.productImage || ''
+          color: selectedColor || undefined,
+          size: selectedSize || undefined,
+          image: displayImage
         }],
         shippingAddress: {
           fullName: values.fullName,
@@ -569,6 +812,8 @@ export default function OrderForm({
           productId: selectedProduct.productId,
           quantity: quantity,
           price: basePrice,
+          color: selectedColor || undefined,
+          size: selectedSize || undefined,
         }],
         paymentMethod: values.paymentMethod,
         deliveryArea: values.deliveryArea,
@@ -672,6 +917,13 @@ export default function OrderForm({
             <CardContent className="p-6 space-y-6">
               <ProductSummaryCard
                 selectedProduct={selectedProduct}
+                availableProducts={availableProducts}
+                onSelectProduct={applySelectedProduct}
+                selectedColor={selectedColor}
+                setSelectedColor={setSelectedColor}
+                selectedSize={selectedSize}
+                setSelectedSize={setSelectedSize}
+                displayImage={displayImage}
                 basePrice={basePrice}
                 showQuantity={content.showQuantity}
                 quantity={quantity}
@@ -709,6 +961,13 @@ export default function OrderForm({
                 <div className="block lg:hidden space-y-4 pb-4 border-b">
                   <ProductSummaryCard
                     selectedProduct={selectedProduct}
+                    availableProducts={availableProducts}
+                    onSelectProduct={applySelectedProduct}
+                    selectedColor={selectedColor}
+                    setSelectedColor={setSelectedColor}
+                    selectedSize={selectedSize}
+                    setSelectedSize={setSelectedSize}
+                    displayImage={displayImage}
                     basePrice={basePrice}
                     showQuantity={content.showQuantity}
                     quantity={quantity}

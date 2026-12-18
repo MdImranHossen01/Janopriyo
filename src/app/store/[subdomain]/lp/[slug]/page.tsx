@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import connectToDatabase from '@/lib/db';
 import LandingPage from '@/models/LandingPage';
+import Product from '@/models/Product';
 import Reseller from '@/models/Reseller';
 import { ResellerPixels } from '@/components/reseller/ResellerPixels';
 
@@ -89,11 +90,15 @@ export default async function ResellerStoreLandingPage({ params }: Props) {
   };
 
   // Ensure there is always a Direct Order Form on the page
-  const sections = [...(page.sections || [])];
+  const sections = (page.sections || []).map((s: any) =>
+    typeof s?.toObject === 'function' ? s.toObject() : { ...s }
+  );
   const hasOrderForm = sections.some((s: any) => s.type === 'order_form');
+  const productShowcases = sections.filter((s: any) => s.type === 'product_showcase');
+  const productShowcaseCount = productShowcases.length;
   
   if (!hasOrderForm) {
-    const productShowcase = sections.find((s: any) => s.type === 'product_showcase');
+    const productShowcase = productShowcaseCount === 1 ? productShowcases[0] : null;
     const productDetails = productShowcase?.content ? {
       productId: productShowcase.content.productId || '',
       productName: productShowcase.content.title || '',
@@ -119,24 +124,118 @@ export default async function ResellerStoreLandingPage({ params }: Props) {
     });
   } else {
     const idx = sections.findIndex((s: any) => s.type === 'order_form');
-    if (idx !== -1 && !sections[idx].content?.productId) {
-      const productShowcase = sections.find((s: any) => s.type === 'product_showcase');
-      if (productShowcase?.content) {
+    if (idx !== -1) {
+      if (productShowcaseCount > 1) {
         sections[idx] = {
           ...sections[idx],
           content: {
             ...sections[idx].content,
-            productId: productShowcase.content.productId || '',
-            productName: productShowcase.content.title || '',
-            price: productShowcase.content.salePrice || productShowcase.content.price || 0,
-            productImage: productShowcase.content.image || '',
-          }
+            productId: '',
+            productName: '',
+            price: 0,
+            productImage: '',
+          },
+        };
+      } else if (!sections[idx].content?.productId && productShowcaseCount === 1) {
+        const productShowcase = productShowcases[0];
+        if (productShowcase?.content) {
+          sections[idx] = {
+            ...sections[idx],
+            content: {
+              ...sections[idx].content,
+              productId: productShowcase.content.productId || '',
+              productName: productShowcase.content.title || '',
+              price: productShowcase.content.salePrice || productShowcase.content.price || 0,
+              productImage: productShowcase.content.image || '',
+            }
+          };
+        }
+      }
+    }
+  }
+
+  // Hydrate missing product image, isFreeDelivery & variants server-side from linked Product
+  const lpProductIds = Array.from(
+    new Set(
+      sections
+        .map((s: any) => s?.content?.productId)
+        .filter((id: any) => typeof id === 'string' && /^[0-9a-fA-F]{24}$/.test(id))
+    )
+  );
+  if (lpProductIds.length > 0) {
+    const prodDocs = await Product.find({ _id: { $in: lpProductIds } })
+      .select('_id isFreeDelivery images variants')
+      .lean();
+    const prodMap = new Map<string, { isFreeDelivery: boolean; firstImage: string; variants: any[] }>(
+      prodDocs.map((p: any) => [
+        String(p._id),
+        {
+          isFreeDelivery: Boolean(p.isFreeDelivery),
+          firstImage: Array.isArray(p.images) && p.images[0] ? String(p.images[0]) : '',
+          variants: Array.isArray(p.variants)
+            ? p.variants.map((v: any) => ({
+                color: v.color || '',
+                size: v.size || '',
+                price: Number(v.price) || 0,
+                salePrice: v.salePrice !== undefined && v.salePrice !== null ? Number(v.salePrice) : undefined,
+                stock: Number(v.stock ?? 0),
+                image: v.image || (Array.isArray(v.images) && v.images[0] ? String(v.images[0]) : ''),
+              }))
+            : [],
+        },
+      ])
+    );
+    const isMissingImg = (u?: string) => !u || !String(u).trim() || String(u).includes('product-placeholder');
+    for (let i = 0; i < sections.length; i++) {
+      const pid = sections[i]?.content?.productId;
+      const meta = pid ? prodMap.get(String(pid)) : undefined;
+      if (meta) {
+        const curContent = sections[i].content || {};
+        const validExisting = !isMissingImg(curContent.image)
+          ? curContent.image
+          : !isMissingImg(curContent.productImage)
+          ? curContent.productImage
+          : '';
+        const fallbackImg = validExisting || meta.firstImage;
+        sections[i] = {
+          ...sections[i],
+          content: {
+            ...curContent,
+            isFreeDelivery: meta.isFreeDelivery,
+            variants: meta.variants,
+            ...(sections[i].type === 'product_showcase' && isMissingImg(curContent.image) && fallbackImg
+              ? { image: fallbackImg }
+              : {}),
+            ...(sections[i].type === 'order_form' && isMissingImg(curContent.productImage) && fallbackImg
+              ? { productImage: fallbackImg }
+              : {}),
+          },
         };
       }
     }
   }
 
-  const productShowcaseCount = sections.filter((s: any) => s.type === 'product_showcase').length;
+  const orderFormIdx = sections.findIndex((s: any) => s.type === 'order_form');
+  if (orderFormIdx !== -1 && productShowcaseCount > 0) {
+    const availableProducts = sections
+      .filter((s: any) => s.type === 'product_showcase' && s.content?.productId)
+      .map((s: any) => ({
+        productId: s.content.productId,
+        productName: s.content.title || '',
+        price: s.content.salePrice || s.content.price || 0,
+        productImage: s.content.image || '',
+        isFreeDelivery: Boolean(s.content.isFreeDelivery),
+        variants: Array.isArray(s.content.variants) ? s.content.variants : [],
+      }));
+    sections[orderFormIdx] = {
+      ...sections[orderFormIdx],
+      content: {
+        ...sections[orderFormIdx].content,
+        availableProducts,
+        requireExplicitSelection: productShowcaseCount > 1,
+      },
+    };
+  }
 
   return (
     <div className="min-h-screen bg-white pb-20 md:pb-24">
