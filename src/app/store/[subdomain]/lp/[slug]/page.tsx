@@ -1,6 +1,4 @@
 import { Metadata } from 'next';
-import { headers } from 'next/headers';
-import { resolveRequestHost } from '@/lib/seo';
 import { notFound } from 'next/navigation';
 import connectToDatabase from '@/lib/db';
 import LandingPage from '@/models/LandingPage';
@@ -17,7 +15,7 @@ import FAQSection from '@/app/(public)/lp/[slug]/_components/FAQSection';
 import ContentBlock from '@/app/(public)/lp/[slug]/_components/ContentBlock';
 import FloatingLPBar from '@/app/(public)/lp/[slug]/_components/FloatingLPBar';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 31536000;
 
 interface Props {
   params: Promise<{ subdomain: string; slug: string }>;
@@ -33,10 +31,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = await LandingPage.findOne({ slug, resellerId: reseller._id }).lean() as any;
   if (!page) return { title: 'Page Not Found' };
 
-  const headersList = await headers();
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'swapnobaz.com';
   const defaultSubdomainHost = `${reseller.subdomain || subdomain}.${rootDomain}`;
-  const incomingHost = resolveRequestHost(headersList, defaultSubdomainHost);
+  const incomingHost = (reseller.customDomain || defaultSubdomainHost).replace(/^https?:\/\//, '').replace(/\/+$/, '');
   const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http';
   const canonicalUrl = `${protocol}://${incomingHost}/lp/${slug}`;
 

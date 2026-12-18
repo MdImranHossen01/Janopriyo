@@ -102,6 +102,7 @@ const productSchema = z.object({
   sku: z.string().optional(),
   barcode: z.string().optional(),
   stock: z.union([z.coerce.number().int().min(0, 'Stock must be at least 0'), z.literal('')]).optional(),
+  weight: z.union([z.coerce.number().min(0), z.literal('')]).optional(),
   categories: z.array(z.string()).min(1, 'Select at least one category'),
   images: z.array(z.string()).default([]),
   isFeatured: z.boolean(),
@@ -125,6 +126,7 @@ const productSchema = z.object({
       discountRate: z.union([z.coerce.number().min(0).max(100), z.literal('')]).optional(),
       salePrice: z.union([z.coerce.number().min(0), z.literal('')]).optional(),
       stock: z.union([z.coerce.number().min(0), z.literal('')]).optional(),
+      weight: z.union([z.coerce.number().min(0), z.literal('')]).optional(),
       sku: z.string().optional(),
       barcode: z.string().optional(),
     })).default([]),
@@ -289,6 +291,7 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
     sku: initialData?.sku || generateBaseSku(),
     barcode: initialData?.barcode || '',
     stock: initialHasVariants ? '' : (initialData?.stock ?? ''),
+    weight: initialHasVariants ? '' : (initialData?.weight ?? ''),
     categories: initialData?.categories?.map((c: any) => typeof c === 'object' ? c._id : c) || [],
     images: initialHasVariants ? [] : (initialData?.images || []),
     isPublished: initialData?.isPublished ?? true,
@@ -332,6 +335,7 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
           purchasePrice: v.purchasePrice ?? '',
           resellerPrice: v.resellerPrice ?? '',
           stock: v.stock ?? '',
+          weight: v.weight ?? '',
           discountRate: calculateDiscount(v.price, v.salePrice) || '',
           salePrice: v.salePrice ?? '',
           sku: v.sku || '',
@@ -639,6 +643,7 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
           salePrice: effectiveVSale,
           discountRate: effectiveVDisc,
           stock: sizeInfo.stock === '' ? 0 : Number(sizeInfo.stock),
+          weight: sizeInfo.weight === '' || sizeInfo.weight === undefined ? undefined : (Number(sizeInfo.weight) > 0 ? Number(sizeInfo.weight) : undefined),
           sku: sizeInfo.sku || '',
           barcode: sizeInfo.barcode || '',
         });
@@ -654,6 +659,7 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
     let derivedPurchasePrice = values.purchasePrice === '' ? undefined : Number(values.purchasePrice);
     let derivedResellerPrice = values.resellerPrice === '' ? undefined : Number(values.resellerPrice);
     let derivedStock = values.stock === '' ? 0 : Number(values.stock);
+    let derivedWeight = values.weight === '' || values.weight === undefined ? undefined : (Number(values.weight) > 0 ? Number(values.weight) : undefined);
 
     if (hasVariantsSubmit && firstVariant) {
       // STRICT RULE: If product has variants, ALL root pricing is strictly taken from the first variant!
@@ -670,6 +676,7 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
       derivedPurchasePrice = firstVariant.purchasePrice !== undefined ? Number(firstVariant.purchasePrice) : undefined;
       derivedResellerPrice = firstVariant.resellerPrice !== undefined ? Number(firstVariant.resellerPrice) : undefined;
       derivedStock = flatVariants.reduce((sum, v) => sum + (Number(v.stock) || 0), 0);
+      derivedWeight = firstVariant.weight !== undefined ? Number(firstVariant.weight) : undefined;
     } else {
       const parsedMainSale = values.salePrice === '' || values.salePrice === undefined || values.salePrice === null ? undefined : Number(values.salePrice);
       if (parsedMainSale !== undefined && parsedMainSale > 0 && (derivedPrice === 0 || parsedMainSale < derivedPrice)) {
@@ -751,6 +758,7 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
       salePrice: derivedSalePrice !== undefined ? derivedSalePrice : null,
       discountRate: derivedDiscountRate !== undefined ? derivedDiscountRate : null,
       stock: derivedStock,
+      weight: derivedWeight,
       variants: flatVariants,
     };
 
@@ -1552,6 +1560,21 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
                                         }}
                                       />
                                     </div>
+                                    <div>
+                                      <Label className="text-xs font-medium text-muted-foreground">Weight (kg)</Label>
+                                      <Input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        placeholder="0.5"
+                                        value={form.watch(`variants.${colorIndex}.sizes.${sizeIndex}.weight`) ?? ''}
+                                        className="h-9 mt-1"
+                                        onChange={(e) => {
+                                          const val = e.target.value === '' ? '' : (parseFloat(e.target.value) || 0);
+                                          form.setValue(`variants.${colorIndex}.sizes.${sizeIndex}.weight`, val);
+                                        }}
+                                      />
+                                    </div>
                                     <div className="col-span-2 md:col-span-1">
                                       <div className="flex items-center justify-between">
                                         <Label className="text-xs font-medium text-muted-foreground">
@@ -1867,6 +1890,29 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
                           />
                         </FormControl>
                         <FormDescription>Physical stock available for sale</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="weight"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Weight (kg) <span className="text-[11px] font-normal text-muted-foreground">(Optional)</span></FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder={hasVariants ? 'Disabled' : 'e.g. 0.5'}
+                            disabled={hasVariants}
+                            {...field}
+                            value={hasVariants ? '' : (field.value ?? '')}
+                            onChange={(e) => field.onChange(e.target.value === '' ? '' : (parseFloat(e.target.value) || 0))}
+                          />
+                        </FormControl>
+                        <FormDescription>Used for Pathao / RedX parcel weight (default 0.5 kg)</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}

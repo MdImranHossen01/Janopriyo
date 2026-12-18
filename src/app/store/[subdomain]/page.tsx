@@ -1,4 +1,3 @@
-import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import dbConnect from '@/lib/db';
 import Reseller from '@/models/Reseller';
@@ -20,7 +19,7 @@ import { ResellerPixels } from '@/components/reseller/ResellerPixels';
 import { ProductCarouselSection } from '@/components/storefront/ProductCarouselSection';
 import { Clock, ShieldOff, Store } from 'lucide-react';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 31536000;
 
 interface Props {
   params: Promise<{ subdomain: string }>;
@@ -36,10 +35,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { subdomain } = await params;
   const reseller = await getReseller(subdomain);
   if (!reseller) return { title: 'Store Not Found' };
-  const headersList = await headers();
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'swapnobaz.com';
   const defaultSubdomainHost = `${(reseller as any).subdomain || subdomain}.${rootDomain}`;
-  const incomingHost = resolveRequestHost(headersList, defaultSubdomainHost);
+  const incomingHost = ((reseller as any).customDomain || defaultSubdomainHost).replace(/^https?:\/\//, '').replace(/\/+$/, '');
   const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http';
   const canonicalUrl = `${protocol}://${incomingHost}`;
 

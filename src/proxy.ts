@@ -20,6 +20,11 @@ const ROOT_DOMAIN = (
 // Subdomains reserved for the main platform (not reseller stores)
 const RESERVED_SUBDOMAINS = new Set(['www', 'admin', 'api', 'app', 'mail', 'smtp', 'ftp', 'cdn', 'static']);
 
+// Edge-local in-memory cache for custom domain -> subdomain lookups (avoids repeated serverless calls)
+const customDomainCache = new Map<string, { subdomain: string | null; expiresAt: number }>();
+const CUSTOM_DOMAIN_FOUND_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours for confirmed domains
+const CUSTOM_DOMAIN_MISS_TTL_MS = 60 * 1000; // 1 minute for not-found so newly added domains go live fast
+
 function extractSubdomain(hostname: string): string | null {
   const host = hostname.split(':')[0];
 
@@ -77,22 +82,35 @@ export async function proxy(req: NextRequest, ctx: any) {
       !/^\d+\.\d+\.\d+\.\d+$/.test(cleanHost) &&
       cleanHost !== ROOT_DOMAIN &&
       cleanHost !== `www.${ROOT_DOMAIN}`) {
-    try {
-      // Lookup custom domain via internal origin fetch
-      const lookupUrl = new URL(`/api/reseller/domain-lookup?domain=${encodeURIComponent(cleanHost)}`, nextUrl.origin);
-      const res = await fetch(lookupUrl.toString(), {
-        headers: { 'x-internal-lookup': 'true' },
-        next: { revalidate: 31536000, tags: ['settings', 'reseller-domains'] } // 1 year; purged on Save Configuration
-      });
-      const contentType = res.headers.get('content-type') || '';
-      if (res.ok && contentType.includes('application/json')) {
-        const data = await res.json();
-        if (data.found && data.subdomain) {
-          targetSubdomain = data.subdomain;
+    const cached = customDomainCache.get(cleanHost);
+    if (cached && cached.expiresAt > Date.now()) {
+      targetSubdomain = cached.subdomain;
+    } else {
+      try {
+        // Lookup custom domain via internal origin fetch
+        const lookupUrl = new URL(`/api/reseller/domain-lookup?domain=${encodeURIComponent(cleanHost)}`, nextUrl.origin);
+        const res = await fetch(lookupUrl.toString(), {
+          headers: { 'x-internal-lookup': 'true' },
+          next: { revalidate: 31536000, tags: ['settings', 'reseller-domains'] } // 1 year; purged on Save Configuration
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
+          const data = await res.json();
+          const resolved = data.found && data.subdomain ? data.subdomain : null;
+          if (customDomainCache.size >= 500) {
+            customDomainCache.clear();
+          }
+          customDomainCache.set(cleanHost, {
+            subdomain: resolved,
+            expiresAt: Date.now() + (resolved ? CUSTOM_DOMAIN_FOUND_TTL_MS : CUSTOM_DOMAIN_MISS_TTL_MS),
+          });
+          if (resolved) {
+            targetSubdomain = resolved;
+          }
         }
+      } catch (err) {
+        console.error('Custom domain lookup failed in proxy:', err);
       }
-    } catch (err) {
-      console.error('Custom domain lookup failed in proxy:', err);
     }
   }
 

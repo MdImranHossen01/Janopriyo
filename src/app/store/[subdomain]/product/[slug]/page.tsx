@@ -6,8 +6,7 @@ import ResellerProduct from '@/models/ResellerProduct';
 import Product from '@/models/Product';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
-import { resolveRequestHost, getProductMeta } from '@/lib/seo';
+import { getProductMeta } from '@/lib/seo';
 import { NavbarSelector } from '@/components/templates/Registry';
 import { FooterSelector } from '@/components/templates/ServerRegistry';
 import { SettingsProvider } from '@/components/SettingsProvider';
@@ -18,7 +17,7 @@ import { ChevronRight } from 'lucide-react';
 import { ProductCard } from '@/components/storefront/ProductCard';
 import { Button } from '@/components/ui/button';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 31536000;
 
 interface Props {
   params: Promise<{ subdomain: string; slug: string }>;
@@ -31,10 +30,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const reseller = await Reseller.findOne({ subdomain, status: 'active' }).select('storeName customDomain subdomain').lean() as any;
   if (!reseller) return { title: 'Not Found' };
 
-  const headersList = await headers();
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'swapnobaz.com';
   const defaultSubdomainHost = `${reseller.subdomain || subdomain}.${rootDomain}`;
-  const incomingHost = resolveRequestHost(headersList, defaultSubdomainHost);
+  const incomingHost = (reseller.customDomain || defaultSubdomainHost).replace(/^https?:\/\//, '').replace(/\/+$/, '');
   const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http';
   const canonicalUrl = `${protocol}://${incomingHost}/product/${slug}`;
 
@@ -153,19 +151,16 @@ export default async function ResellerProductPage({ params, searchParams }: Prop
 
   const parent = productDoc.productId as any;
   
-  // Allow admins, super_admins, store owner, or preview token to view pending reseller products
-  let isAllowedToPreview = isPreview;
-  if (!isAllowedToPreview) {
+  // Only invoke auth() when viewing a pending/unapproved reseller product so approved pages stay ISR-cached
+  const isPendingApproval = parent.uploadedBy && parent.isApprovedByAdmin !== true;
+  if (isPendingApproval && !isPreview) {
     const session = await auth();
     const userRole = (session?.user as any)?.role;
     const isAdmin = userRole === 'admin' || userRole === 'super_admin' || session?.user?.email === 'imranshuvo101@gmail.com';
     const isOwner = session?.user && ((session?.user as any)?.resellerId === reseller._id.toString() || session?.user?.id === reseller.userId?.toString());
-    isAllowedToPreview = !!(isAdmin || isOwner);
-  }
-
-  const isPendingApproval = parent.uploadedBy && parent.isApprovedByAdmin !== true;
-  if (isPendingApproval && !isAllowedToPreview) {
-    notFound();
+    if (!(isAdmin || isOwner)) {
+      notFound();
+    }
   }
   const isPersonal = parent.isMotherProduct === false || (parent.uploadedBy && parent.uploadedBy.toString() === reseller._id.toString());
   // If it's a mother catalog product and unpublished on mother site, 404
@@ -381,7 +376,7 @@ export default async function ResellerProductPage({ params, searchParams }: Prop
         />
         <NavbarSelector style={navStyle} />
 
-        <main className="flex-1 container px-4 md:px-0 mx-auto pt-4 pb-12">
+        <main className="flex-1 w-full max-w-7xl px-2.5 sm:px-4 md:px-6 mx-auto pt-4 pb-12">
           {/* Breadcrumb */}
           <div className="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
             <Link href="/" className="hover:text-primary transition-colors">Home</Link>
