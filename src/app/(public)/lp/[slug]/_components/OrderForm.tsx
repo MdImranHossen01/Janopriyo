@@ -51,6 +51,7 @@ import { normalizePhoneNumber } from '@/lib/utils';
 const checkoutSchema = z.object({
   fullName: z.string().trim().min(2, 'নাম আবশ্যক'),
   phone: z.string().trim().regex(/^(?:\+88|88|\+৮৮|৮৮|0088|০০৮৮)?(?:01|০১)[3-9৩-৯][\d০-৯]{8}$/, 'সঠিক মোবাইল নম্বর দিন'),
+  email: z.string().trim().email('সঠিক ইমেইল ঠিকানা দিন').or(z.literal('')).optional(),
   street: z.string().trim().min(5, 'ঠিকানা আবশ্যক'),
   deliveryArea: z.enum(['inside', 'outside'], {
     message: 'ডেলিভারি এলাকা নির্বাচন করুন',
@@ -58,6 +59,7 @@ const checkoutSchema = z.object({
   paymentMethod: z.enum(['COD', 'Online', 'Manual'], {
     message: 'Select a payment method'
   }),
+  notes: z.string().optional(),
 });
 
 type CheckoutValues = z.infer<typeof checkoutSchema>;
@@ -85,13 +87,18 @@ function ProductSummaryCard({
   return (
     <>
       <div className="flex gap-4">
-        <div className="h-20 w-20 relative bg-slate-50 rounded-2xl overflow-hidden border border-slate-100 shrink-0">
-          <Image 
-            src={selectedProduct.productImage || '/assets/product-placeholder.webp'} 
-            alt={selectedProduct.productName || 'Product'} 
-            fill 
-            className="object-cover"
-          />
+        <div className="h-20 w-20 relative bg-slate-50 rounded-2xl overflow-hidden border border-slate-100 shrink-0 flex items-center justify-center">
+          {selectedProduct.productImage && !String(selectedProduct.productImage).includes('product-placeholder') ? (
+            <Image
+              src={selectedProduct.productImage}
+              alt={selectedProduct.productName || 'Product'}
+              fill
+              unoptimized
+              className="object-cover"
+            />
+          ) : (
+            <ShoppingCart className="h-6 w-6 text-muted-foreground/50" />
+          )}
         </div>
         <div className="flex-1 space-y-1">
           <h3 className="font-bold text-slate-800 dark:text-zinc-100 text-sm leading-tight line-clamp-2">
@@ -306,14 +313,17 @@ export default function OrderForm({
     defaultValues: {
       fullName: '',
       phone: '',
+      email: '',
       street: '',
       deliveryArea: 'inside',
       paymentMethod: 'COD',
+      notes: '',
     },
   });
 
   const watchedPhone = form.watch('phone');
   const watchedFullName = form.watch('fullName');
+  const watchedEmail = form.watch('email');
   const watchedStreet = form.watch('street');
   const watchedDeliveryArea = form.watch('deliveryArea');
 
@@ -357,6 +367,7 @@ export default function OrderForm({
   const hasTrackedInitiate = useRef(false);
   useEffect(() => {
     if (!selectedProduct.productId || hasTrackedInitiate.current) return;
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) return;
     if (!watchedPhone || watchedPhone.trim().length < 11 || !watchedFullName || watchedFullName.trim().length < 2) return;
 
     hasTrackedInitiate.current = true;
@@ -375,7 +386,12 @@ export default function OrderForm({
       }]
     };
 
-    const initiateUserData = { em: '', ph: watchedPhone, country: 'bd' };
+    const initiateUserData = {
+      em: (watchedEmail || '').trim().toLowerCase() || undefined,
+      ph: watchedPhone.trim(),
+      fn: watchedFullName.trim(),
+      country: 'bd',
+    };
 
     if (resellerSubdomain) {
       import('@/lib/reseller-pixel').then(({ resellerFbEvent, resellerTtEvent }) => {
@@ -386,7 +402,7 @@ export default function OrderForm({
       fbEvent('InitiateCheckout', checkoutPayload, initiateUserData);
       ttEvent('InitiateCheckout', checkoutPayload, initiateUserData);
     }
-  }, [watchedPhone, watchedFullName, selectedProduct.productId, selectedProduct.price, quantity, resellerSubdomain]);
+  }, [watchedPhone, watchedFullName, watchedEmail, selectedProduct.productId, selectedProduct.price, quantity, resellerSubdomain]);
 
   // Debounced sync of checkout info for abandoned carts tracking
   const submissionSucceededRef = useRef(false);
@@ -403,7 +419,7 @@ export default function OrderForm({
           body: JSON.stringify({
             fullName: watchedFullName,
             phone: watchedPhone,
-            email: '',
+            email: watchedEmail?.trim() || '',
             street: watchedStreet,
             deliveryArea: watchedDeliveryArea,
             items: [{
@@ -511,7 +527,7 @@ export default function OrderForm({
         shippingAddress: {
           fullName: values.fullName,
           phone: cleanedPhone || values.phone,
-          email: `${cleanedPhone || values.phone}@store.com`,
+          email: values.email?.trim() || `${cleanedPhone || values.phone}@store.com`,
           street: values.street,
           city: values.deliveryArea === 'inside' ? 'Dhaka' : 'Outside Dhaka',
           state: values.deliveryArea === 'inside' ? 'Dhaka' : 'Outside Dhaka',
@@ -524,6 +540,7 @@ export default function OrderForm({
         paymentMethod: values.paymentMethod,
         deliveryCharge: deliveryCharge,
         couponCode: appliedCoupon || undefined,
+        internalNote: values.notes?.trim() || undefined,
         eventSourceUrl: typeof window !== 'undefined' ? window.location.href : undefined,
         manualPaymentDetails: values.paymentMethod === 'Manual' ? {
           methodName: selectedMethod?.id,
@@ -539,6 +556,7 @@ export default function OrderForm({
         customer: {
           name: values.fullName,
           phone: values.phone,
+          email: values.email?.trim() || undefined,
           address: {
             street: values.street,
             city: values.deliveryArea === 'inside' ? 'Dhaka' : 'Outside Dhaka',
@@ -556,6 +574,8 @@ export default function OrderForm({
         deliveryArea: values.deliveryArea,
         deliveryCharge: deliveryCharge,
         couponCode: appliedCoupon || undefined,
+        internalNote: values.notes?.trim() || undefined,
+        notes: values.notes?.trim() || undefined,
         eventSourceUrl: typeof window !== 'undefined' ? window.location.href : undefined,
         manualPaymentDetails: values.paymentMethod === 'Manual' ? {
           methodName: selectedMethod?.id,
@@ -735,6 +755,28 @@ export default function OrderForm({
 
                   <FormField
                     control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="font-bold flex flex-wrap items-center gap-1.5">
+                          <span>ইমেইল অ্যাড্রেস</span>
+                          <span className="text-xs font-normal text-muted-foreground">(ঐচ্ছিক - ইনভয়েস ও অর্ডারের আপডেট পেতে)</span>
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            type="email"
+                            placeholder="যেমন: name@example.com"
+                            {...field}
+                            className="h-12 rounded-xl border-2 focus-visible:ring-primary/20"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
                     name="deliveryArea"
                     render={({ field }) => (
                       <FormItem className="space-y-2">
@@ -776,6 +818,20 @@ export default function OrderForm({
                         <FormLabel className="font-bold">সম্পূর্ণ ঠিকানা</FormLabel>
                         <FormControl>
                           <Textarea placeholder="গ্রাম/বাসা নং, রোড নং, এলাকা, থানা, জেলা" {...field} className="rounded-xl border-2 focus-visible:ring-primary/20" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="notes"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="font-bold">বিশেষ নির্দেশনা (ঐচ্ছিক)</FormLabel>
+                        <FormControl>
+                          <Input placeholder="ডেলিভারি সংক্রান্ত কোনো নির্দেশনা থাকলে লিখুন" {...field} className="h-12 rounded-xl border-2 focus-visible:ring-primary/20" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

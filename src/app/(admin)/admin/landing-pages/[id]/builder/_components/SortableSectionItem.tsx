@@ -2,7 +2,7 @@
 
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, Trash2, Code } from 'lucide-react';
+import { GripVertical, Trash2, Code, ArrowUp, ArrowDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -21,6 +21,10 @@ interface SortableSectionItemProps {
   isSelected: boolean;
   onSelect: () => void;
   onDelete: () => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
 }
 
 function getComponent(type: string) {
@@ -37,11 +41,15 @@ function getComponent(type: string) {
   }
 }
 
-export default function SortableSectionItem({ 
-  section, 
-  isSelected, 
-  onSelect, 
-  onDelete 
+export default function SortableSectionItem({
+  section,
+  isSelected,
+  onSelect,
+  onDelete,
+  canMoveUp,
+  canMoveDown,
+  onMoveUp,
+  onMoveDown,
 }: SortableSectionItemProps) {
   const {
     attributes,
@@ -100,14 +108,43 @@ export default function SortableSectionItem({
         )} />
       )}
       
-      <div className="absolute left-4 top-2 z-20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-2">
+      <div className="absolute left-4 top-2 z-20 opacity-90 group-hover:opacity-100 transition-opacity flex items-center gap-1.5">
         <div 
           {...attributes} 
           {...listeners} 
           className="p-1 bg-white border shadow-sm rounded cursor-grab active:cursor-grabbing hover:text-primary transition-colors"
+          title="Drag to reorder"
         >
           <GripVertical className="h-4 w-4" />
         </div>
+        {onMoveUp && (
+          <button
+            type="button"
+            disabled={!canMoveUp}
+            onClick={(e) => {
+              e.stopPropagation();
+              onMoveUp();
+            }}
+            className="p-1 bg-white border shadow-sm rounded hover:text-primary disabled:opacity-35 transition-colors cursor-pointer"
+            title="Move section up"
+          >
+            <ArrowUp className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {onMoveDown && (
+          <button
+            type="button"
+            disabled={!canMoveDown}
+            onClick={(e) => {
+              e.stopPropagation();
+              onMoveDown();
+            }}
+            className="p-1 bg-white border shadow-sm rounded hover:text-primary disabled:opacity-35 transition-colors cursor-pointer"
+            title="Move section down"
+          >
+            <ArrowDown className="h-3.5 w-3.5" />
+          </button>
+        )}
         <div className="px-2 py-0.5 bg-white border shadow-sm rounded text-[10px] font-black uppercase tracking-widest">
           {getSectionLabel(section.type)}
         </div>
