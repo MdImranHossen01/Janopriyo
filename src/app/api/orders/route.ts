@@ -46,10 +46,10 @@ const orderSchema = z.object({
     phone: z.string().min(10, 'Invalid phone number'),
     email: z.string().email('Invalid email address').or(z.literal('')).optional().transform(v => v || undefined),
     street: z.string().min(1, 'Street is required'),
-    city: z.string().min(1, 'City is required'),
-    state: z.string().min(1, 'State is required'),
-    division: z.string().min(1, 'Division is required'),
-    zipCode: z.string().optional().default('0000'),
+    city: z.string().optional().default(''),
+    state: z.string().optional().default(''),
+    division: z.string().optional().default(''),
+    zipCode: z.string().optional().default(''),
     country: z.string().optional().default('Bangladesh'),
   }),
   paymentMethod: z.preprocess((val) => {
@@ -904,12 +904,23 @@ export async function POST(req: NextRequest) {
           supIdx++;
         }
       }
+      const seenAddrParts = new Set<string>();
       const fullAddressStr = [
         shippingAddress.street,
         shippingAddress.city,
         shippingAddress.state,
         shippingAddress.division,
-      ].filter(Boolean).join(', ');
+      ]
+        .map((p) => String(p || '').trim())
+        .filter((p) => {
+          if (!p) return false;
+          const lower = p.toLowerCase();
+          if (lower === 'outside dhaka' || lower === 'inside dhaka' || lower === '0000') return false;
+          if (seenAddrParts.has(lower)) return false;
+          seenAddrParts.add(lower);
+          return true;
+        })
+        .join(', ');
       sendTelegramOrderNotification({
         orderId: newOrder._id?.toString(),
         shortId: newOrder.shortId,

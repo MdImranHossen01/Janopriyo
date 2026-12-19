@@ -456,7 +456,7 @@ export async function POST(
           city: customer.address?.city || '',
           state: customer.address?.city || '',
           division: customer.address?.division || '',
-          zipCode: customer.address?.zipCode || '0000',
+          zipCode: customer.address?.zipCode || '',
           country: 'Bangladesh',
         },
         paymentMethod: paymentMethod || 'COD',
@@ -720,11 +720,22 @@ export async function POST(
               color: it.color,
             }))
           : [];
+        const seenResellerAddr = new Set<string>();
         const fullAddressStr = [
-          customer.address,
-          customer.city,
-          customer.district,
-        ].filter(Boolean).join(', ');
+          typeof customer.address === 'string' ? customer.address : customer.address?.street,
+          customer.address?.city || customer.city,
+          customer.address?.division || customer.district,
+        ]
+          .map((p) => String(p || '').trim())
+          .filter((p) => {
+            if (!p) return false;
+            const lower = p.toLowerCase();
+            if (lower === 'inside dhaka' || lower === 'outside dhaka' || lower === '0000') return false;
+            if (seenResellerAddr.has(lower)) return false;
+            seenResellerAddr.add(lower);
+            return true;
+          })
+          .join(', ');
         sendTelegramOrderNotification({
           orderId: order._id?.toString(),
           shortId: order.shortId,

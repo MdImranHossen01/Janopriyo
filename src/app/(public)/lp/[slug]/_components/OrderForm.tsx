@@ -772,12 +772,12 @@ export default function OrderForm({
           phone: cleanedPhone || values.phone,
           email: values.email?.trim() || `${cleanedPhone || values.phone}@store.com`,
           street: values.street,
-          city: values.deliveryArea === 'inside' ? 'Dhaka' : 'Outside Dhaka',
-          state: values.deliveryArea === 'inside' ? 'Dhaka' : 'Outside Dhaka',
-          division: values.deliveryArea === 'inside' ? 'Dhaka' : 'Outside Dhaka',
-          district: values.deliveryArea === 'inside' ? 'Dhaka' : 'Outside Dhaka',
-          thana: values.deliveryArea === 'inside' ? 'Dhaka' : 'Outside Dhaka',
-          zipCode: '0000',
+          city: '',
+          state: '',
+          division: '',
+          district: '',
+          thana: '',
+          zipCode: '',
           country: 'Bangladesh'
         },
         paymentMethod: values.paymentMethod,
@@ -802,9 +802,9 @@ export default function OrderForm({
           email: values.email?.trim() || undefined,
           address: {
             street: values.street,
-            city: values.deliveryArea === 'inside' ? 'Dhaka' : 'Outside Dhaka',
-            state: values.deliveryArea === 'inside' ? 'Dhaka' : 'Outside Dhaka',
-            zipCode: '0000',
+            city: '',
+            state: '',
+            zipCode: '',
             country: 'Bangladesh'
           }
         },
