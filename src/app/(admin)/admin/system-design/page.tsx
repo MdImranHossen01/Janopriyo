@@ -36,6 +36,7 @@ import {
 } from"@/components/ui/select";
 import { ImageUpload } from '@/components/ui/image-upload';
 import { R2MediaCleaner } from '@/components/admin/R2MediaCleaner';
+import { SPLASH_SCREEN_VERSIONS } from '@/components/templates/splash-screens/SplashScreenRegistry';
 
 const TEMPLATE_OPTIONS = ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7'];
 const THEME_OPTIONS = ['default', 'emerald', 'black', 'caffeine', 'claude', 'elegant', 'marvel', 'material', 'midnight', 'nature', 'perplexity', 'slack', 'summer', 'sunset', 'valorant', 'supabase', 'amber', 'catppuccin', 'clay', 'cyberpunk', 'darkmatter', 'ocean', 'quantum', 't3', 'tangerine', 'vintage', 'green', 'red', 'rose', 'orange', 'blue', 'yellow', 'violet'];
@@ -569,6 +570,26 @@ export default function SuperConfigPage() {
                  </div>
                ))}
                
+                                {/* Splash Screen Selector */}
+                <div className="space-y-2">
+                  <Label className="font-bold text-[10px] uppercase tracking-wider opacity-60">Splash Screen</Label>
+                  <Select 
+                    value={ui.splashScreen ?? 'v1'} 
+                    onValueChange={(v) => updateTemplate('splashScreen', v || 'v1')}
+                  >
+                    <SelectTrigger className="h-12 rounded-xl bg-background border-2 border-muted hover:border-primary/50 transition-colors">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl">
+                      {SPLASH_SCREEN_VERSIONS.map(s => (
+                        <SelectItem key={s.id} value={s.id} className="rounded-lg">
+                          {s.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
                 {/* Theme Selector */}
                 <div className="space-y-2">
                   <Label className="font-bold text-[10px] uppercase tracking-wider opacity-60 text-primary">Active Brand Theme</Label>

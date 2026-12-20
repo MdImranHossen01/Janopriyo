@@ -119,6 +119,7 @@ export interface IGlobalSettings extends Document {
     shopListing?: string;
     blogListing?: string;
     footer?: string;
+    splashScreen?: string;
     theme?: string;
     logoFont?: string;
     bodyFont?: string;
