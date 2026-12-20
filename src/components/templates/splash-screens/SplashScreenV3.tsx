@@ -6,93 +6,73 @@ import type { SplashScreenProps } from "./SplashScreenRegistry";
 const SPLASH_V3_CSS = `
 .splash-v3-wrapper {
   position: fixed;
-  inset: 0;
-  z-index: 20;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
   background-color: var(--primary);
+  z-index: 20;
   pointer-events: none;
-  animation: splashV3WrapperFade 0.55s 2.25s ease forwards;
+  animation: splashV3FadeOut 0.5s 2.4s ease forwards;
 }
 
 .splash-v3-loader {
   position: fixed;
-  top: 50%;
-  left: 50%;
+  top: calc(50% - 2.5px);
+  left: calc(50% - min(200px, 40vw));
   height: 5px;
   width: 0px;
-  border-radius: 6px;
   background-color: var(--background);
-  transform: translate(-50%, -50%);
-  z-index: 25;
+  border-radius: 6px;
+  z-index: 30;
+  pointer-events: none;
   animation:
-    splashV3Fill 1.2s 0.1s cubic-bezier(0.22, 1, 0.36, 1) forwards,
-    splashV3ExpandX 0.4s 1.3s cubic-bezier(0.65, 0, 0.35, 1) forwards,
-    splashV3ExpandY 0.5s 1.72s cubic-bezier(0.77, 0, 0.175, 1) forwards,
-    splashV3LoaderFade 0.5s 2.25s ease forwards;
+    splashV3Progress 1.3s 0.05s linear forwards,
+    splashV3FullWidth 0.45s 1.35s ease-in-out forwards,
+    splashV3FullHeight 0.45s 1.82s ease-in-out forwards,
+    splashV3FadeOut 0.5s 2.4s ease forwards;
 }
 
-.splash-v3-brand {
-  opacity: 0;
-  transform: scale(0.94);
-  animation: splashV3BrandReveal 0.6s 1.95s ease-out forwards;
-}
-
-@keyframes splashV3Fill {
+@keyframes splashV3Progress {
   0% {
     width: 0px;
   }
   100% {
-    width: min(400px, 78vw);
+    width: min(400px, 80vw);
   }
 }
 
-@keyframes splashV3ExpandX {
+@keyframes splashV3FullWidth {
   0% {
-    width: min(400px, 78vw);
+    left: calc(50% - min(200px, 40vw));
+    width: min(400px, 80vw);
     border-radius: 6px;
   }
   100% {
+    left: 0px;
     width: 100vw;
     border-radius: 0px;
   }
 }
 
-@keyframes splashV3ExpandY {
+@keyframes splashV3FullHeight {
   0% {
+    top: calc(50% - 2.5px);
     height: 5px;
   }
   100% {
+    top: 0px;
     height: 100vh;
   }
 }
 
-@keyframes splashV3WrapperFade {
+@keyframes splashV3FadeOut {
   0% {
     opacity: 1;
   }
   100% {
     opacity: 0;
     visibility: hidden;
-  }
-}
-
-@keyframes splashV3LoaderFade {
-  0% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-
-@keyframes splashV3BrandReveal {
-  0% {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
   }
 }
 `;
@@ -113,24 +93,21 @@ export default function SplashScreenV3({
       <style dangerouslySetInnerHTML={{ __html: SPLASH_V3_CSS }} />
       <span className="sr-only">Loading {activeBrandName}, please wait...</span>
 
-      {/* Underlying Brand Reveal */}
-      <div className="splash-v3-brand relative z-10 flex flex-col items-center justify-center text-center px-6">
-        <div className="relative w-24 h-24 sm:w-28 sm:h-28 mb-4">
+      {/* Underlying Clean Brand Logo (Revealed when overlay & loader fade out) */}
+      <div className="relative z-10 flex flex-col items-center justify-center px-6">
+        <div className="relative w-48 h-20 sm:w-64 sm:h-24">
           <Image
             src={logoUrl || "/logo.webp"}
             alt={activeBrandName}
             fill
-            sizes="112px"
+            sizes="256px"
             className="object-contain"
             priority
           />
         </div>
-        <h1 className="text-2xl sm:text-4xl font-black tracking-wider uppercase text-foreground font-logo">
-          {activeBrandName}
-        </h1>
       </div>
 
-      {/* Primary Color Overlay + Expanding Center Line */}
+      {/* Blue/Primary Fullscreen Wrapper + Left-to-Right Expanding Line */}
       <div className="splash-v3-wrapper" aria-hidden="true" />
       <div className="splash-v3-loader" aria-hidden="true" />
     </div>
