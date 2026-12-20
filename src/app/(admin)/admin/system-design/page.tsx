@@ -37,6 +37,7 @@ import {
 import { ImageUpload } from '@/components/ui/image-upload';
 import { R2MediaCleaner } from '@/components/admin/R2MediaCleaner';
 import { SPLASH_SCREEN_VERSIONS } from '@/components/templates/splash-screens/SplashScreenRegistry';
+import LoadingSplash from '@/components/ui/LoadingSplash';
 
 const TEMPLATE_OPTIONS = ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7'];
 const THEME_OPTIONS = ['default', 'emerald', 'black', 'caffeine', 'claude', 'elegant', 'marvel', 'material', 'midnight', 'nature', 'perplexity', 'slack', 'summer', 'sunset', 'valorant', 'supabase', 'amber', 'catppuccin', 'clay', 'cyberpunk', 'darkmatter', 'ocean', 'quantum', 't3', 'tangerine', 'vintage', 'green', 'red', 'rose', 'orange', 'blue', 'yellow', 'violet'];
@@ -88,6 +89,7 @@ export default function SuperConfigPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState<any>(null);
+  const [previewSplash, setPreviewSplash] = useState(false);
 
   useEffect(() => {
     if (status === 'authenticated' && role !== 'super_admin') {
@@ -570,9 +572,18 @@ export default function SuperConfigPage() {
                  </div>
                ))}
                
-                                {/* Splash Screen Selector */}
+                                                                {/* Splash Screen Selector */}
                 <div className="space-y-2">
-                  <Label className="font-bold text-[10px] uppercase tracking-wider opacity-60">Splash Screen</Label>
+                  <div className="flex items-center justify-between">
+                    <Label className="font-bold text-[10px] uppercase tracking-wider opacity-60">Splash Screen</Label>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewSplash(true)}
+                      className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-primary hover:underline cursor-pointer"
+                    >
+                      <Eye className="h-3 w-3" /> Preview
+                    </button>
+                  </div>
                   <Select 
                     value={ui.splashScreen ?? 'v1'} 
                     onValueChange={(v) => updateTemplate('splashScreen', v || 'v1')}
@@ -615,7 +626,24 @@ export default function SuperConfigPage() {
         <div className="lg:col-span-3">
           <R2MediaCleaner />
         </div>
-      </div>
+            </div>
+
+      {previewSplash && (
+        <div className="fixed inset-0 z-[10000]">
+          <LoadingSplash
+            logoUrl={settings?.logoUrl}
+            brandName={settings?.brandName}
+            version={ui.splashScreen ?? 'v1'}
+          />
+          <button
+            type="button"
+            onClick={() => setPreviewSplash(false)}
+            className="fixed top-5 right-5 z-[10001] inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-card text-card-foreground border border-border shadow-2xl text-xs font-bold hover:opacity-90 cursor-pointer"
+          >
+            <X className="h-4 w-4" /> Close Preview
+          </button>
+        </div>
+      )}
     </div>
   );
 }

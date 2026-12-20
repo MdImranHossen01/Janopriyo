@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import Image from "next/image";
 import type { SplashScreenProps } from "./SplashScreenRegistry";
 
 export default function SplashScreenV5({
-  logoUrl,
   brandName,
 }: SplashScreenProps) {
   const activeBrandName = brandName || process.env.NEXT_PUBLIC_STORE_NAME || "Store";
@@ -21,7 +19,7 @@ export default function SplashScreenV5({
       return {
         cx: w / 2,
         cy: h / 2,
-        maxRadius: Math.hypot(w, h) * 0.65,
+        maxRadius: Math.max(w, h) * 0.8,
       };
     };
 
@@ -85,14 +83,14 @@ export default function SplashScreenV5({
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden bg-background text-foreground select-none"
+      className="fixed inset-0 z-[9999] overflow-hidden bg-background select-none"
       role="status"
       aria-live="polite"
       aria-busy="true"
     >
       <span className="sr-only">Loading {activeBrandName}, please wait...</span>
 
-      {/* Fullscreen SVG Eclipse Circle Expand Animation */}
+      {/* Pure Fullscreen SVG Eclipse Circle Expand Animation (Exact CodePen style) */}
       <svg
         className="fixed inset-0 w-full h-full pointer-events-none"
         aria-hidden="true"
@@ -107,26 +105,6 @@ export default function SplashScreenV5({
           stroke="var(--background)"
         />
       </svg>
-
-      {/* Centered Brand Badge */}
-      <div className="relative z-10 flex flex-col items-center justify-center text-center px-6">
-        <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-card p-2.5 shadow-2xl border border-border/40 overflow-hidden mb-4">
-          <div className="relative w-full h-full">
-            <Image
-              src={logoUrl || "/logo.webp"}
-              alt={activeBrandName}
-              fill
-              sizes="96px"
-              className="object-contain rounded-full"
-              priority
-            />
-          </div>
-        </div>
-
-        <span className="px-4 py-1.5 rounded-full bg-card/90 text-card-foreground border border-border/40 shadow-lg text-sm sm:text-base font-black uppercase tracking-[0.2em] font-logo backdrop-blur-sm">
-          {activeBrandName}
-        </span>
-      </div>
     </div>
   );
 }
