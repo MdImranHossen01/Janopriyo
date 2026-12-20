@@ -236,7 +236,7 @@ export default async function AboutPage() {
             Crafted with Modern Next.js Architecture
           </h3>
           <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
-            {brandName} is powered by a high-performance technology stack utilizing Next.js App Router, Tailwind CSS design system, MongoDB, and Redis caching. Designed for lightning-fast speeds, dynamic themes, and enterprise scalability by <a href="https://www.jiapixel.com" target="_blank" rel="noopener" className="text-primary font-semibold hover:underline">Jia Pixel</a>.
+            {brandName} is powered by a high-performance technology stack utilizing Next.js App Router, Tailwind CSS design system, MongoDB, and Redis caching. Designed for lightning-fast speeds, dynamic themes, and enterprise scalability.
           </p>
         </div>
       </section>
