@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { ShoppingCart, Heart, Search, MoreVertical, Edit, Trash2, Settings, Layers } from 'lucide-react';
+import { Plus, Heart, Search, Share2 } from 'lucide-react';
 import { RatingStars } from '@/components/ui/rating-stars';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import Swal from 'sweetalert2';
 import { validateAndAddToCart } from '@/lib/cart-seller';
 import { QuickViewModal } from './QuickViewModal';
 import { ProductActionMenu } from './ProductActionMenu';
+import ShareDialog from '@/components/storefront/ShareDialog';
 import {
   Tooltip,
   TooltipContent,
@@ -80,6 +81,7 @@ export default function ProductCardV3({ product: initialProduct, isFlashSale }: 
   };
 
   const [showQuickViewModal, setShowQuickViewModal] = useState(false);
+  const [showShareDialog, setShowShareDialog] = useState(false);
 
   const discount = hasDiscount && product.salePrice
     ? Math.round(((product.price - product.salePrice) / product.price) * 100)
@@ -244,37 +246,42 @@ export default function ProductCardV3({ product: initialProduct, isFlashSale }: 
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
-                  className="flex-1 px-3 hover:text-primary transition-colors"
+                  type="button"
+                  className="flex-1 px-3 hover:text-primary transition-colors cursor-pointer"
                   onClick={(e) => {
                     e.preventDefault();
-                    toast.info('Comparison feature coming soon');
+                    e.stopPropagation();
+                    setShowShareDialog(true);
                   }}
                 >
-                  <Layers className="h-5 w-5" />
+                  <Share2 className="h-5 w-5" />
                 </button>
               </TooltipTrigger>
               <TooltipContent side="left">
-                <p>Compare</p>
+                <p>Share Product</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
         </div>
 
         {/* Admin & Reseller Action Menu */}
-        <ProductActionMenu product={product} />
+        <ProductActionMenu
+          product={product}
+          className="absolute bottom-2.5 right-2.5 md:group-hover:right-12 transition-all duration-300 z-30"
+        />
       </div>
 
       {/* Content Section */}
-      <div className="px-[2px] py-2 md:p-4 flex flex-col gap-2 md:gap-4">
+      <div className="px-1.5 py-2 md:px-2.5 md:py-3 flex-1 flex flex-col gap-1.5 md:gap-2.5">
         <div className="space-y-1">
           {(product.isNewArrival || product.isFeatured) && (
-            <div className="flex items-center gap-2 text-[10px] font-semibold tracking-wide uppercase">
+            <div className="flex items-center gap-2 text-[9px] md:text-[10px] font-semibold tracking-wide uppercase">
               {product.isNewArrival && <span className="text-primary">New Arrival</span>}
               {product.isFeatured && <span className="text-primary">Featured</span>}
             </div>
           )}
           <Link prefetch={true} href={`/product/${product.slug}`} className="block">
-            <h3 className="text-xs font-medium md:text-base md:font-bold uppercase tracking-tight line-clamp-1 group-hover:text-primary transition-colors">
+            <h3 className="text-[11px] md:text-[13px] font-semibold leading-snug tracking-tight line-clamp-2 min-h-[2.5em] group-hover:text-primary transition-colors">
               {product.name}
             </h3>
           </Link>
@@ -289,14 +296,14 @@ export default function ProductCardV3({ product: initialProduct, isFlashSale }: 
           )}
         </div>
 
-        <div className="flex items-center justify-between mt-auto">
-          <div className="flex flex-col">
-            <div className="flex items-baseline gap-2">
-              <span className="text-lg md:text-xl font-black text-primary">
+        <div className="flex items-center justify-between gap-1 mt-auto">
+          <div className="flex flex-col min-w-0">
+            <div className="flex items-baseline gap-1.5 md:gap-2 flex-wrap">
+              <span className="text-base md:text-xl font-black text-primary">
                 ৳{Math.round(hasDiscount && product.salePrice ? product.salePrice : (product.price || 0)).toLocaleString()}
               </span>
               {hasDiscount && (
-                <span className="text-xs text-muted-foreground line-through opacity-60">
+                <span className="text-[11px] md:text-xs text-muted-foreground line-through opacity-60">
                   ৳{Math.round(product.price ?? 0).toLocaleString()}
                 </span>
               )}
@@ -307,11 +314,11 @@ export default function ProductCardV3({ product: initialProduct, isFlashSale }: 
               <TooltipTrigger asChild>
                 <Button
                   size="icon"
-                  className="rounded-lg h-10 w-10 bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm"
+                  className="rounded-md md:rounded-lg h-7 w-7 md:h-10 md:w-10 shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground transition-all shadow-sm"
                   onClick={handleAddToCartClick}
                   disabled={product.stock === 0}
                 >
-                  <ShoppingCart className="h-5 w-5" />
+                  <Plus className="h-3.5 w-3.5 md:h-5 md:w-5" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
@@ -326,6 +333,13 @@ export default function ProductCardV3({ product: initialProduct, isFlashSale }: 
         product={initialProduct}
         isOpen={showQuickViewModal}
         onClose={() => setShowQuickViewModal(false)}
+      />
+
+      <ShareDialog
+        isOpen={showShareDialog}
+        onOpenChange={setShowShareDialog}
+        title={product.name}
+        url={`/product/${product.slug}`}
       />
     </div>
   );

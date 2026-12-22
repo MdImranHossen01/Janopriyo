@@ -16,17 +16,22 @@ interface ShareDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  url?: string;
 }
 
-export default function ShareDialog({ isOpen, onOpenChange, title }: ShareDialogProps) {
+export default function ShareDialog({ isOpen, onOpenChange, title, url }: ShareDialogProps) {
   const [copied, setCopied] = useState(false);
   const [shareUrl, setShareUrl] = useState('');
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      setShareUrl(window.location.href);
+      if (url) {
+        setShareUrl(url.startsWith('http') ? url : `${window.location.origin}${url.startsWith('/') ? '' : '/'}${url}`);
+      } else {
+        setShareUrl(window.location.href);
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, url]);
 
   const handleCopyLink = async () => {
     try {
