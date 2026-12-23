@@ -31,6 +31,7 @@ import {
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from "@/lib/utils";
 import { Logo } from '@/components/ui/logo';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 
 const loginSchema = z.object({
   email: z.string().min(1, { message: 'Email or Mobile Number is required' }),
@@ -220,6 +221,11 @@ export default function LoginPage() {
                   </Button>
                 </form>
               </Form>
+              <GoogleSignInButton
+                variant="default"
+                disabled={isLoading}
+                callbackUrl={searchParams.get('callbackUrl') || searchParams.get('redirect') || '/'}
+              />
             </div>
 
 

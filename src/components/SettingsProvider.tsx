@@ -7,6 +7,7 @@ interface SettingsContextType {
   categories?: any[];
   brands?: any[];
   brandName?: string;
+  googleAuthEnabled?: boolean;
   siteDescription?: string;
   logoUrl?: string;
   marqueeText?: string;

@@ -400,6 +400,11 @@ export const sanitizePublicSettings = (settings: any) => {
   delete safe.tiktokTestEventCode;
   delete safe.courierConfig;
   delete safe.superAdminNote;
+  safe.googleAuthEnabled = Boolean(
+    settings?.googleAuthConfig?.clientId?.trim() &&
+    settings?.googleAuthConfig?.clientSecret?.trim()
+  );
+  delete safe.googleAuthConfig;
 
   if (safe.messagingConfig) {
     safe.messagingConfig = {

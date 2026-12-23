@@ -104,6 +104,10 @@ export interface IGlobalSettings extends Document {
   googleAnalyticsPropertyId?: string; // GA4 Property ID (Numeric)
   googleSearchConsoleId?: string; // Search Console Site URL (e.g. https://www.example.com/ or sc-domain:example.com)
   superAdminNote?: string;
+  googleAuthConfig?: {
+    clientId?: string;
+    clientSecret?: string;
+  };
   aiConfig?: {
     geminiApiKey?: string;
     openRouterApiKey?: string;
@@ -207,6 +211,10 @@ const GlobalSettingsSchema: Schema<IGlobalSettings> = new Schema(
     googleAnalyticsPropertyId: { type: String },
     googleSearchConsoleId: { type: String },
     superAdminNote: { type: String },
+    googleAuthConfig: {
+      clientId: { type: String, default: '' },
+      clientSecret: { type: String, default: '' },
+    },
     aiConfig: {
       geminiApiKey: { type: String },
       openRouterApiKey: { type: String }
