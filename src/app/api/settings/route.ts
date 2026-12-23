@@ -122,10 +122,16 @@ export async function GET() {
     const fullSettings = getMaskedSettings(rawSettings, maskedSettings);
 
     const session = await auth();
-    const isAdmin = ['admin', 'super_admin'].includes((session?.user as any)?.role);
+    const role = (session?.user as any)?.role;
+    const isAdmin = ['admin', 'super_admin'].includes(role);
 
     if (!isAdmin) {
       return NextResponse.json(sanitizePublicSettings(fullSettings));
+    }
+
+    if (role !== 'super_admin') {
+      const { googleAuthConfig: _omit, ...adminSafeSettings } = fullSettings;
+      return NextResponse.json(adminSafeSettings);
     }
 
     return NextResponse.json(fullSettings);
