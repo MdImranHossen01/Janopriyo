@@ -37,6 +37,10 @@ import {
 } from '@/components/ui/select';
 import { divisions, bdDivisions, bdLocations } from '@/lib/bd-locations';
 import { Logo } from '@/components/ui/logo';
+import { useSettings } from '@/components/SettingsProvider';
+import { AuthV2Shell } from '@/components/templates/auth/AuthV2Shell';
+import { AuthV3Shell } from '@/components/templates/auth/AuthV3Shell';
+import { AuthV4Shell } from '@/components/templates/auth/AuthV4Shell';
 
 const registerSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters' }),
@@ -55,6 +59,8 @@ const registerSchema = z.object({
 
 export default function RegisterPage() {
   const router = useRouter();
+  const settings = useSettings();
+  const authVersion = settings?.uiTemplates?.authPage || 'v1';
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -112,32 +118,7 @@ export default function RegisterPage() {
     }
   }
 
-  return (
-    <div className="relative min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="flex flex-col p-6 md:p-8 bg-card border rounded-2xl shadow-sm w-full max-w-lg">
-        <div className="flex justify-center mb-4">
-          <Logo
-            showText={false}
-            imageClassName="!size-16 sm:!size-20 rounded-full border border-border/60 shadow-md bg-card p-1.5 overflow-hidden"
-            sizes="80px"
-          />
-        </div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-          className="w-full flex items-center justify-center"
-        >
-          <div className="w-full space-y-6 py-2">
-            <div className="space-y-2 text-center">
-              <h1 className="text-3xl font-bold tracking-tight">Create an account</h1>
-              <p className="text-sm text-muted-foreground">
-                Join us today and start your shopping journey
-              </p>
-            </div>
-
-            <div className="grid gap-6">
+  const renderForm = () => (
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -384,11 +365,73 @@ export default function RegisterPage() {
                   </Button>
                 </form>
               </Form>
+  );
+
+  if (authVersion === 'v2' || authVersion === 'v3') {
+    const AuthShell = authVersion === 'v3' ? AuthV3Shell : AuthV2Shell;
+    return (
+      <AuthShell
+        title={authVersion === 'v3' ? 'Create Account' : 'Register'}
+        subtitle="Create your account to get started"
+        wide
+      >
+        {renderForm()}
+        <div className="text-center text-xs text-white/70 mt-5">
+          Already have an account?{' '}
+          <Link prefetch={false} href="/login" className="font-bold text-white hover:underline underline-offset-4">
+            Log in instead
+          </Link>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  if (authVersion === 'v4') {
+    return (
+      <AuthV4Shell mode="register" title="Create an account" subtitle="Join us today and start your shopping journey" wide>
+        {renderForm()}
+        <div className="text-center text-sm text-muted-foreground">
+          Already have an account?{' '}
+          <Link prefetch={false} href="/login" className="font-semibold text-primary hover:underline underline-offset-4">
+            Log in instead
+          </Link>
+        </div>
+      </AuthV4Shell>
+    );
+  }
+
+  return (
+    <div className="relative min-h-screen flex items-center justify-center bg-background p-4">
+      <div className="flex flex-col p-6 md:p-8 bg-card border rounded-2xl shadow-sm w-full max-w-lg">
+        <div className="flex justify-center mb-4">
+          <Logo
+            showText={false}
+            imageClassName="!size-16 sm:!size-20 rounded-full border border-border/60 shadow-md bg-card p-1.5 overflow-hidden"
+            sizes="80px"
+          />
+        </div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.2 }}
+          className="w-full flex items-center justify-center"
+        >
+          <div className="w-full space-y-6 py-2">
+            <div className="space-y-2 text-center">
+              <h1 className="text-3xl font-bold tracking-tight">Create an account</h1>
+              <p className="text-sm text-muted-foreground">
+                Join us today and start your shopping journey
+              </p>
+            </div>
+
+            <div className="grid gap-6">
+              {renderForm()}
             </div>
 
             <div className="text-center text-sm text-muted-foreground">
               Already have an account?{' '}
-              <Link href="/login" className="font-semibold text-primary hover:underline underline-offset-4">
+              <Link prefetch={false} href="/login" className="font-semibold text-primary hover:underline underline-offset-4">
                 Log in instead
               </Link>
             </div>

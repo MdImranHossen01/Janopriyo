@@ -124,6 +124,7 @@ export interface IGlobalSettings extends Document {
     blogListing?: string;
     footer?: string;
     splashScreen?: string;
+    authPage?: string;
     theme?: string;
     logoFont?: string;
     bodyFont?: string;

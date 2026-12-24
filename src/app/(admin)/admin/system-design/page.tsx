@@ -27,6 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { UnifiedMessagingConfigCard } from '@/components/admin/UnifiedMessagingConfigCard';
 import { GoogleAuthConfigCard } from '@/components/admin/GoogleAuthConfigCard';
+import { AUTH_PAGE_VERSIONS } from '@/components/templates/auth/AuthRegistry';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -597,6 +598,26 @@ export default function SuperConfigPage() {
                       {SPLASH_SCREEN_VERSIONS.map(s => (
                         <SelectItem key={s.id} value={s.id} className="rounded-lg">
                           {s.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Login & Register Page Selector */}
+                <div className="space-y-2">
+                  <Label className="font-bold text-[10px] uppercase tracking-wider opacity-60">Login &amp; Register Page</Label>
+                  <Select 
+                    value={ui.authPage ?? 'v1'} 
+                    onValueChange={(v) => updateTemplate('authPage', v || 'v1')}
+                  >
+                    <SelectTrigger className="h-12 rounded-xl bg-background border-2 border-muted hover:border-primary/50 transition-colors">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl">
+                      {AUTH_PAGE_VERSIONS.map(a => (
+                        <SelectItem key={a.id} value={a.id} className="rounded-lg">
+                          {a.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
