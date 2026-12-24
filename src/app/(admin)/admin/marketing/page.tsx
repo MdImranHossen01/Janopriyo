@@ -154,7 +154,7 @@ export default function MarketingSettingsPage() {
   const [trackingStatus, setTrackingStatus] = useState<TrackingStatus>(null);
   const [trackingStatusLoading, setTrackingStatusLoading] = useState(false);
   const [showQrPreviewModal, setShowQrPreviewModal] = useState(false);
-  const [warehouseManagers, setWarehouseManagers] = useState<{ _id: string; name: string; email?: string; phone?: string }[]>([]);
+  const [warehouseManagers, setWarehouseManagers] = useState<{ _id: string; name: string; email?: string; phone?: string; role?: string; isWarehouseManager?: boolean }[]>([]);
   const [pathaoStores, setPathaoStores] = useState<{ store_id: string; store_name: string }[]>([]);
   const [redxStores, setRedxStores] = useState<{ id: string; name: string }[]>([]);
   const [loadingCourierStores, setLoadingCourierStores] = useState<'pathao' | 'redx' | null>(null);
@@ -194,7 +194,7 @@ export default function MarketingSettingsPage() {
   };
 
   useEffect(() => {
-    fetch('/api/admin/users?role=warehouse_manager&limit=100')
+    fetch('/api/admin/users?eligibleWarehouseManagers=true')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.users && Array.isArray(data.users)) {
@@ -1598,7 +1598,7 @@ export default function MarketingSettingsPage() {
                                     <option value="">-- No Manager Assigned --</option>
                                     {warehouseManagers.map((m) => (
                                       <option key={m._id} value={m._id}>
-                                        {m.name} ({m.phone || m.email})
+                                        {m.name}{m.role ? ` [${m.role}]` : ''} ({m.phone || m.email})
                                       </option>
                                     ))}
                                   </select>

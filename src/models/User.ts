@@ -6,6 +6,7 @@ export interface IUser extends Document {
   email: string;
   password?: string;
   role: 'super_admin' | 'admin' | 'manager' | 'moderator' | 'warehouse_manager' | 'reseller' | 'user';
+  isWarehouseManager?: boolean;
   image?: string;
   phone?: string;
   lastActive?: Date;
@@ -52,6 +53,7 @@ const UserSchema: Schema<IUser> = new Schema(
     },
     password: { type: String, select: false },
     role: { type: String, enum: ['super_admin', 'admin', 'manager', 'moderator', 'warehouse_manager', 'reseller', 'user'], default: 'user' },
+    isWarehouseManager: { type: Boolean, default: false },
     image: { type: String },
     phone: { type: String },
     googleId: { type: String },

@@ -359,6 +359,37 @@ export async function POST(req: NextRequest) {
       settings = await GlobalSettings.create({ ...allowedBody });
     }
 
+    // Sync User.isWarehouseManager boolean without changing any user's existing role
+    if (allowedBody.courierConfig && Array.isArray(allowedBody.courierConfig.steadfastAccounts)) {
+      try {
+        const mongoose = (await import('mongoose')).default;
+        const User = (await import('@/models/User')).default;
+        const assignedIds: string[] = Array.from(
+          new Set<string>(
+            allowedBody.courierConfig.steadfastAccounts
+              .map((a: any) => String(a?.managerUserId || '').trim())
+              .filter((id: string) => mongoose.Types.ObjectId.isValid(id))
+          )
+        );
+        if (assignedIds.length > 0) {
+          await User.updateMany(
+            { _id: { $in: assignedIds } },
+            { $set: { isWarehouseManager: true } }
+          );
+        }
+        const clearFilter: Record<string, any> = {
+          role: { $ne: 'warehouse_manager' },
+          isWarehouseManager: true,
+        };
+        if (assignedIds.length > 0) {
+          clearFilter._id = { $nin: assignedIds };
+        }
+        await User.updateMany(clearFilter, { $set: { isWarehouseManager: false } });
+      } catch (whSyncErr) {
+        console.error('[Settings] Failed to sync User.isWarehouseManager:', whSyncErr);
+      }
+    }
+
     revalidateTag('settings', 'max');
     clearGoogleAuthCache();
     revalidateTag('products', 'max');
