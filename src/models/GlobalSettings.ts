@@ -40,6 +40,13 @@ export interface IGlobalSettings extends Document {
       apiKey?: string;
       secretKey?: string;
     };
+    steadfastAccounts?: {
+      id: string;
+      name: string;
+      apiKey: string;
+      secretKey: string;
+      isDefault?: boolean;
+    }[];
     pathao?: {
       clientId?: string;
       clientSecret?: string;
@@ -272,6 +279,7 @@ const GlobalSettingsSchema: Schema<IGlobalSettings> = new Schema(
         // Security: Explicitly remove sensitive courier credentials from serialized output
         if (ret.courierConfig) {
           delete ret.courierConfig.steadfast;
+          delete ret.courierConfig.steadfastAccounts;
           delete ret.courierConfig.pathao;
           delete ret.courierConfig.redx;
         }

@@ -16,6 +16,9 @@ const getMaskedSettings = (raw: any, masked: any) => ({
   courierConfig: masked.courierConfig ? {
     ...masked.courierConfig,
     steadfast: masked.courierConfig.steadfast || null,
+    steadfastAccounts: Array.isArray(masked.courierConfig.steadfastAccounts)
+      ? masked.courierConfig.steadfastAccounts
+      : [],
     pathao: masked.courierConfig.pathao || null,
     redx: masked.courierConfig.redx || null,
     bdCourier: masked.courierConfig.bdCourier || null,
@@ -211,6 +214,33 @@ export async function POST(req: NextRequest) {
         allowedBody[key] = body[key];
       }
     });
+
+    // Sync default steadfastAccount into legacy courierConfig.steadfast for backwards compatibility
+    if (allowedBody.courierConfig && Array.isArray(allowedBody.courierConfig.steadfastAccounts)) {
+      const cleanedAccounts = allowedBody.courierConfig.steadfastAccounts
+        .filter((a: any) => a && (a.name?.trim() || a.apiKey?.trim() || a.secretKey?.trim()))
+        .map((a: any, idx: number) => ({
+          id: String(a.id || `sf-${Date.now()}-${idx + 1}`).trim(),
+          name: String(a.name || `Warehouse ${idx + 1}`).trim(),
+          apiKey: String(a.apiKey || '').trim(),
+          secretKey: String(a.secretKey || '').trim(),
+          isDefault: Boolean(a.isDefault),
+        }));
+      if (cleanedAccounts.length > 0 && !cleanedAccounts.some((a: any) => a.isDefault)) {
+        cleanedAccounts[0].isDefault = true;
+      }
+      allowedBody.courierConfig = {
+        ...allowedBody.courierConfig,
+        steadfastAccounts: cleanedAccounts,
+      };
+      const defaultAcc = cleanedAccounts.find((a: any) => a.isDefault) || cleanedAccounts[0];
+      if (defaultAcc && defaultAcc.apiKey && defaultAcc.secretKey) {
+        allowedBody.courierConfig.steadfast = {
+          apiKey: defaultAcc.apiKey,
+          secretKey: defaultAcc.secretKey,
+        };
+      }
+    }
 
     // Encrypt sensitive messaging tokens before saving
     if (allowedBody.messagingConfig && typeof allowedBody.messagingConfig === 'object') {

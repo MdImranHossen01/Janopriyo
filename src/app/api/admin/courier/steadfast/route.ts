@@ -4,6 +4,7 @@ import connectToDatabase from '@/lib/db';
 import Order from '@/models/Order';
 import GlobalSettings from '@/models/GlobalSettings';
 import { createSteadfastOrder } from '@/lib/steadfast';
+import { resolveSteadfastAccount } from '@/lib/steadfastAccounts';
 
 /**
  * Admin API to send orders to Steadfast Courier
@@ -18,7 +19,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { orderIds } = body;
+    const { orderIds, courierAccountId } = body;
 
     if (!orderIds || !Array.isArray(orderIds) || orderIds.length === 0) {
       return NextResponse.json({ message: 'Valid Order IDs are required' }, { status: 400 });
@@ -33,18 +34,17 @@ export async function POST(req: NextRequest) {
     }
     const settings = settingsDoc.toObject({ getters: true });
 
-    const apiKey = settings.courierConfig?.steadfast?.apiKey;
-    const secretKey = settings.courierConfig?.steadfast?.secretKey;
+    const resolvedAccount = resolveSteadfastAccount(settings.courierConfig, courierAccountId);
 
-    if (!apiKey || !secretKey) {
+    if (!resolvedAccount?.apiKey || !resolvedAccount?.secretKey) {
       return NextResponse.json({
         message: 'Steadfast API credentials are not configured in your settings.'
       }, { status: 400 });
     }
 
     const courierConfig = {
-      apiKey,
-      secretKey
+      apiKey: resolvedAccount.apiKey,
+      secretKey: resolvedAccount.secretKey
     };
 
     const results = [];
@@ -98,6 +98,8 @@ export async function POST(req: NextRequest) {
         // Update Order document with courier info
         order.shippingDetails = {
           courierName: 'Steadfast',
+          courierAccountId: resolvedAccount.id,
+          courierAccountName: resolvedAccount.name,
           consignmentId: response.consignment_id?.toString(),
           trackingId: response.tracking_code?.toString(),
           trackingUrl: response.tracking_code ? `https://steadfast.com.bd/t/${response.tracking_code}` : undefined,

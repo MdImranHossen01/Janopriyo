@@ -3,6 +3,7 @@ import connectToDatabase from '@/lib/db';
 import Order from '@/models/Order';
 import GlobalSettings from '@/models/GlobalSettings';
 import { getSteadfastStatus } from '@/lib/steadfast';
+import { getSteadfastAccounts, resolveSteadfastAccount } from '@/lib/steadfastAccounts';
 import { getPathaoStatus, PathaoProvider } from '@/lib/pathao';
 import { getRedXStatus, RedXProvider } from '@/lib/redx';
 import { auth } from '@/auth';
@@ -59,13 +60,9 @@ async function handleSyncCourierStatus(req: NextRequest) {
       return NextResponse.json({ message: 'Global settings not found' }, { status: 404 });
     }
 
-    // Steadfast credentials
-    const steadfastApiKey = settingsDoc.courierConfig?.steadfast?.apiKey;
-    const steadfastSecretKey = settingsDoc.courierConfig?.steadfast?.secretKey;
-    const isSteadfastConfigured = Boolean(steadfastApiKey && steadfastSecretKey);
-    const steadfastConfig = isSteadfastConfigured
-      ? { apiKey: steadfastApiKey!, secretKey: steadfastSecretKey! }
-      : null;
+    // Steadfast credentials (multi-account + legacy fallback)
+    const steadfastAccounts = getSteadfastAccounts(settingsDoc.courierConfig);
+    const isSteadfastConfigured = steadfastAccounts.length > 0;
 
     // Pathao credentials
     const pathaoConfigData = settingsDoc.courierConfig?.pathao;
@@ -131,7 +128,11 @@ async function handleSyncCourierStatus(req: NextRequest) {
 
         // ── 1. STEADFAST SYNC ──
         if (courierName.includes('steadfast')) {
-          if (!steadfastConfig) {
+          const orderSteadfastAcc = resolveSteadfastAccount(
+            settingsDoc.courierConfig,
+            order.shippingDetails?.courierAccountId
+          );
+          if (!orderSteadfastAcc) {
             results.push({
               orderId: order._id,
               shortId: order.shortId,
@@ -143,7 +144,10 @@ async function handleSyncCourierStatus(req: NextRequest) {
           }
 
           steadfastCount++;
-          const statusData = await getSteadfastStatus(consignmentId, steadfastConfig);
+          const statusData = await getSteadfastStatus(consignmentId, {
+            apiKey: orderSteadfastAcc.apiKey,
+            secretKey: orderSteadfastAcc.secretKey,
+          });
           if (statusData?.status === 401 || String(statusData?.message || '').toLowerCase().includes('unauthorized')) {
             results.push({
               orderId: order._id,

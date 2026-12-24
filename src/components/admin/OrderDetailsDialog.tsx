@@ -14,6 +14,7 @@ import { Separator } from '@/components/ui/separator';
 import { Loader2, Mail, Phone, MapPin, CreditCard, Calendar, Truck, ExternalLink, FileText, Printer, Trash2, PlusCircle, Edit, X, MessageSquare, Lock, Tag, Store, Package, Copy } from 'lucide-react';
 import { format, isValid } from 'date-fns';
 import { toast } from 'sonner';
+import { getSteadfastAccounts } from '@/lib/steadfastAccounts';
 import { generateInvoicePDF } from '@/lib/invoice-generator';
 import { printStickerInvoice } from '@/lib/sticker-generator';
 import Swal from 'sweetalert2';
@@ -100,11 +101,24 @@ export default function OrderDetailsDialog({
 
   // Selected Courier Tab
   const [selectedCourier, setSelectedCourier] = useState<'steadfast' | 'pathao' | 'redx'>('steadfast');
+  const [selectedSteadfastAccountId, setSelectedSteadfastAccountId] = useState<string>('');
 
-  const isSteadfastConfigured = Boolean(settings?.courierConfig?.steadfast?.apiKey && settings?.courierConfig?.steadfast?.secretKey);
+  const steadfastAccounts = getSteadfastAccounts(settings?.courierConfig);
+  const isSteadfastConfigured = steadfastAccounts.length > 0;
   const isPathaoConfigured = Boolean(settings?.courierConfig?.pathao?.clientId && settings?.courierConfig?.pathao?.clientSecret);
   const isRedxConfigured = Boolean(settings?.courierConfig?.redx?.apiKey);
   const hasAnyCourier = isSteadfastConfigured || isPathaoConfigured || isRedxConfigured;
+
+  // Auto-select default Steadfast warehouse/merchant account
+  useEffect(() => {
+    if (steadfastAccounts.length > 0) {
+      const stillValid = steadfastAccounts.some((a) => a.id === selectedSteadfastAccountId);
+      if (!stillValid) {
+        const def = steadfastAccounts.find((a) => a.isDefault) || steadfastAccounts[0];
+        setSelectedSteadfastAccountId(def.id);
+      }
+    }
+  }, [settings]);
 
   // Auto-select first configured courier
   useEffect(() => {
@@ -1017,7 +1031,14 @@ export default function OrderDetailsDialog({
                   <div className="flex justify-between items-start gap-2">
                     <div>
                       <p className="text-xs text-muted-foreground">Courier Service</p>
-                      <p className="font-bold text-sm">{order.shippingDetails.courierName || 'Courier'}</p>
+                      <p className="font-bold text-sm">
+                        {order.shippingDetails.courierName || 'Courier'}
+                        {order.shippingDetails.courierAccountName && (
+                          <span className="ml-1.5 text-xs font-semibold text-primary">
+                            • {order.shippingDetails.courierAccountName}
+                          </span>
+                        )}
+                      </p>
                     </div>
                     <Badge variant="outline" className="bg-background shrink-0">
                       {order.shippingDetails.courierStatus || 'Processing'}
@@ -1145,6 +1166,30 @@ export default function OrderDetailsDialog({
                         </button>
                       </div>
 
+                      {/* Steadfast Warehouse / Merchant Account Selector */}
+                      {selectedCourier === 'steadfast' && steadfastAccounts.length > 1 && (
+                        <div className="space-y-1.5 p-3 rounded-lg border border-border bg-muted/20">
+                          <label
+                            htmlFor="steadfast-account-select"
+                            className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
+                          >
+                            Warehouse / Steadfast Merchant Account
+                          </label>
+                          <select
+                            id="steadfast-account-select"
+                            value={selectedSteadfastAccountId}
+                            onChange={(e) => setSelectedSteadfastAccountId(e.target.value)}
+                            className="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground outline-none focus:border-primary"
+                          >
+                            {steadfastAccounts.map((acc) => (
+                              <option key={acc.id} value={acc.id}>
+                                {acc.name}{acc.isDefault ? ' (Default)' : ''}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
                       <button
                         disabled={
                           bookingLoading ||
@@ -1154,10 +1199,11 @@ export default function OrderDetailsDialog({
                         }
                         onClick={async () => {
                           const courierNameUpper = selectedCourier.toUpperCase();
+                          const chosenSteadfastAcc = steadfastAccounts.find((a) => a.id === selectedSteadfastAccountId) || steadfastAccounts[0];
 
                           const result = await Swal.fire({
                             title: `Hand over to ${courierNameUpper}?`,
-                            text: `Are you sure you want to book Order #${order.shortId || String(order._id).slice(-8).toUpperCase()} with ${courierNameUpper}?`,
+                            text: `Are you sure you want to book Order #${order.shortId || String(order._id).slice(-8).toUpperCase()} with ${courierNameUpper}${selectedCourier === 'steadfast' && chosenSteadfastAcc?.name ? ` (${chosenSteadfastAcc.name})` : ''}?`,
                             icon: 'question',
                             showCancelButton: true,
                             confirmButtonColor: '#2563eb',
@@ -1173,6 +1219,7 @@ export default function OrderDetailsDialog({
 
                             if (selectedCourier === 'steadfast') {
                               endpoint = '/api/admin/courier/steadfast';
+                              payload.courierAccountId = chosenSteadfastAcc?.id;
                             } else if (selectedCourier === 'pathao') {
                               endpoint = '/api/admin/courier/pathao';
                             } else {

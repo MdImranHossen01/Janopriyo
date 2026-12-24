@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Pagination } from '@/components/ui/pagination';
+import { getSteadfastAccounts } from '@/lib/steadfastAccounts';
 import {
   Table,
   TableBody,
@@ -124,7 +125,8 @@ function OrdersContent() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkActionLoading, setBulkActionLoading] = useState(false);
   const [settings, setSettings] = useState<any>(null);
-  const isSteadfastConfigured = Boolean(settings?.courierConfig?.steadfast?.apiKey && settings?.courierConfig?.steadfast?.secretKey);
+  const steadfastAccounts = getSteadfastAccounts(settings?.courierConfig);
+  const isSteadfastConfigured = steadfastAccounts.length > 0;
   const isPathaoConfigured = Boolean(settings?.courierConfig?.pathao?.clientId && settings?.courierConfig?.pathao?.clientSecret);
   const isRedxConfigured = Boolean(settings?.courierConfig?.redx?.apiKey);
   const [isSyncingCouriers, setIsSyncingCouriers] = useState(false);
@@ -522,23 +524,48 @@ function OrdersContent() {
   const handleSendToSteadfast = async (ids: string[]) => {
     if (ids.length === 0) return;
 
-    const result = await Swal.fire({
-      title: 'Send to Steadfast?',
-      text: `Are you sure you want to send ${ids.length} order(s) to Steadfast Courier?`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonColor: '#2563eb',
-      confirmButtonText: 'Yes, send now!'
-    });
+    const defaultAccount = steadfastAccounts.find((a) => a.isDefault) || steadfastAccounts[0];
+    let chosenAccountId = defaultAccount?.id;
 
-    if (!result.isConfirmed) return;
+    if (steadfastAccounts.length > 1) {
+      const inputOptions: Record<string, string> = {};
+      steadfastAccounts.forEach((acc) => {
+        inputOptions[acc.id] = `${acc.name}${acc.isDefault ? ' (Default)' : ''}`;
+      });
+
+      const result = await Swal.fire({
+        title: 'Select Steadfast Warehouse / Merchant',
+        text: `Choose which Steadfast account to book ${ids.length} order(s) under:`,
+        icon: 'question',
+        input: 'select',
+        inputOptions,
+        inputValue: defaultAccount?.id,
+        showCancelButton: true,
+        confirmButtonColor: '#2563eb',
+        confirmButtonText: 'Yes, send now!',
+      });
+
+      if (!result.isConfirmed) return;
+      chosenAccountId = result.value || defaultAccount?.id;
+    } else {
+      const result = await Swal.fire({
+        title: 'Send to Steadfast?',
+        text: `Are you sure you want to send ${ids.length} order(s) to Steadfast Courier${defaultAccount?.name ? ` (${defaultAccount.name})` : ''}?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#2563eb',
+        confirmButtonText: 'Yes, send now!'
+      });
+
+      if (!result.isConfirmed) return;
+    }
 
     setBulkActionLoading(true);
     try {
       const res = await fetch('/api/admin/courier/steadfast', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderIds: ids }),
+        body: JSON.stringify({ orderIds: ids, courierAccountId: chosenAccountId }),
       });
 
       const data = await res.json();
@@ -1297,6 +1324,11 @@ function OrdersContent() {
                               <span className="font-bold text-foreground flex items-center gap-1.5">
                                 <Truck className="h-3.5 w-3.5 text-primary shrink-0" />
                                 {order.shippingDetails.courierName || 'Courier'}
+                                {order.shippingDetails.courierAccountName && (
+                                  <span className="text-[10px] font-semibold text-muted-foreground">
+                                    ({order.shippingDetails.courierAccountName})
+                                  </span>
+                                )}
                               </span>
                               {order.shippingDetails.courierStatus && (
                                 <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 bg-background">

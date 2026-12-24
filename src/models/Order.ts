@@ -59,6 +59,8 @@ export interface IOrder extends Document {
   };
   shippingDetails?: {
     courierName?: string;
+    courierAccountId?: string;
+    courierAccountName?: string;
     trackingId?: string;
     consignmentId?: string;
     trackingUrl?: string;
@@ -160,6 +162,8 @@ const OrderSchema: Schema<IOrder> = new Schema(
     },
     shippingDetails: {
       courierName: { type: String },
+      courierAccountId: { type: String },
+      courierAccountName: { type: String },
       trackingId: { type: String },
       consignmentId: { type: String },
       trackingUrl: { type: String },

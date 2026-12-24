@@ -5,6 +5,7 @@ import GlobalSettings from '@/models/GlobalSettings';
 import { SteadfastProvider } from '@/lib/shipping/providers/steadfast';
 import { PathaoProvider } from '@/lib/shipping/providers/pathao';
 import { RedXProvider } from '@/lib/shipping/providers/redx';
+import { resolveSteadfastAccount } from '@/lib/steadfastAccounts';
 import { auth } from '@/auth';
 import connectToDatabase from '@/lib/db';
 
@@ -77,10 +78,13 @@ export async function POST(
     }
 
     const { steadfast, pathao, redx } = settings.courierConfig;
-    const requestedProvider = body.provider || body.courier || (steadfast?.apiKey ? 'steadfast' : pathao?.clientId ? 'pathao' : redx?.apiKey ? 'redx' : 'none');
+    const resolvedSteadfast = resolveSteadfastAccount(settings.courierConfig, body.courierAccountId);
+    const requestedProvider = body.provider || body.courier || (resolvedSteadfast ? 'steadfast' : pathao?.clientId ? 'pathao' : redx?.apiKey ? 'redx' : 'none');
 
     let provider = null;
     let courierName = '';
+    let courierAccountId: string | undefined;
+    let courierAccountName: string | undefined;
 
     const addr = order.shippingAddress || {};
     
@@ -131,11 +135,13 @@ export async function POST(
     };
 
     if (requestedProvider === 'steadfast') {
-      if (!steadfast?.apiKey || !steadfast?.secretKey) {
+      if (!resolvedSteadfast?.apiKey || !resolvedSteadfast?.secretKey) {
         return NextResponse.json({ message: 'Steadfast API credentials (API Key & Secret Key) are missing in Settings > Courier.' }, { status: 400 });
       }
-      provider = new SteadfastProvider(steadfast.apiKey, steadfast.secretKey);
+      provider = new SteadfastProvider(resolvedSteadfast.apiKey, resolvedSteadfast.secretKey);
       courierName = 'Steadfast';
+      courierAccountId = resolvedSteadfast.id;
+      courierAccountName = resolvedSteadfast.name;
     } else if (requestedProvider === 'pathao') {
       if (!pathao?.clientId || !pathao?.clientSecret) {
         return NextResponse.json({ message: 'Pathao API credentials (Client ID & Client Secret) are missing in Settings > Courier.' }, { status: 400 });
@@ -170,6 +176,8 @@ export async function POST(
       if (result.success) {
         order.shippingDetails = {
           courierName,
+          ...(courierAccountId ? { courierAccountId } : {}),
+          ...(courierAccountName ? { courierAccountName } : {}),
           trackingId: result.tracking_code,
           consignmentId: result.consignment_id,
           trackingUrl: result.tracking_url,

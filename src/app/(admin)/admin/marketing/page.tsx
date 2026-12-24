@@ -28,7 +28,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { Loader2, Truck, CreditCard, BarChart3, Settings2, Zap, ShieldCheck, CheckCircle2, XCircle, AlertCircle, RefreshCcw, ExternalLink, Globe, X, Wallet, Banknote, Eye, QrCode } from 'lucide-react';
+import { Loader2, Truck, CreditCard, BarChart3, Settings2, Zap, ShieldCheck, CheckCircle2, XCircle, AlertCircle, RefreshCcw, ExternalLink, Globe, X, Wallet, Banknote, Eye, QrCode, Plus, Trash2, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Select,
@@ -100,6 +100,13 @@ const marketingSettingsSchema = z.object({
       apiKey: z.string().nullish().transform(val => val ?? ''),
       secretKey: z.string().nullish().transform(val => val ?? ''),
     }).nullable().optional(),
+    steadfastAccounts: z.array(z.object({
+      id: z.string(),
+      name: z.string().default(''),
+      apiKey: z.string().default(''),
+      secretKey: z.string().default(''),
+      isDefault: z.boolean().default(false),
+    })).optional().default([]),
     pathao: z.object({
       clientId: z.string().nullish().transform(val => val ?? ''),
       clientSecret: z.string().nullish().transform(val => val ?? ''),
@@ -190,6 +197,7 @@ export default function MarketingSettingsPage() {
       courierConfig: {
         activeProvider: 'steadfast',
         steadfast: { apiKey: '', secretKey: '' },
+        steadfastAccounts: [],
         pathao: { clientId: '', clientSecret: '', storeId: '', username: '', password: '', isSandbox: false },
         redx: { apiKey: '', isSandbox: false },
         bdCourier: { apiKey: '' },
@@ -280,6 +288,22 @@ export default function MarketingSettingsPage() {
                     apiKey: result.data.courierConfig?.steadfast?.apiKey || '',
                     secretKey: result.data.courierConfig?.steadfast?.secretKey || '',
                   },
+                  steadfastAccounts: (() => {
+                    const accs = result.data.courierConfig?.steadfastAccounts || [];
+                    if (accs.length > 0) return accs;
+                    const legKey = result.data.courierConfig?.steadfast?.apiKey || '';
+                    const legSec = result.data.courierConfig?.steadfast?.secretKey || '';
+                    if (legKey || legSec) {
+                      return [{
+                        id: 'default',
+                        name: 'Default Warehouse',
+                        apiKey: legKey,
+                        secretKey: legSec,
+                        isDefault: true,
+                      }];
+                    }
+                    return [];
+                  })(),
                   pathao: {
                     clientId: result.data.courierConfig?.pathao?.clientId || '',
                     clientSecret: result.data.courierConfig?.pathao?.clientSecret || '',
@@ -1337,44 +1361,173 @@ export default function MarketingSettingsPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="p-6 space-y-6">
-                  {/* Steadfast Courier */}
-                  <div className="p-4 rounded-xl border bg-muted/20 space-y-3">
-                    <div className="flex items-center justify-between">
+                  {/* Steadfast Courier — Multi-Warehouse / Multi-Merchant Accounts */}
+                  <div className="p-4 rounded-xl border bg-muted/20 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-foreground">🚚 Steadfast Courier</span>
-                        <span className="text-[10px] bg-orange-100 text-orange-800 dark:bg-orange-950/40 dark:text-orange-400 font-semibold px-2 py-0.5 rounded-full">
-                          Steadfast API
+                        <span className="font-bold text-sm text-foreground">🚚 Steadfast Courier (Multi-Warehouse)</span>
+                        <span className="text-[10px] bg-primary/10 text-primary font-semibold px-2 py-0.5 rounded-full">
+                          {(form.watch('courierConfig.steadfastAccounts') || []).length} Account(s)
                         </span>
                       </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs gap-1.5"
+                        onClick={() => {
+                          const current = form.getValues('courierConfig.steadfastAccounts') || [];
+                          const next = [
+                            ...current,
+                            {
+                              id: `sf-${Date.now()}`,
+                              name: current.length === 0 ? 'Main Warehouse' : `Warehouse ${current.length + 1}`,
+                              apiKey: '',
+                              secretKey: '',
+                              isDefault: current.length === 0,
+                            },
+                          ];
+                          form.setValue('courierConfig.steadfastAccounts', next, { shouldDirty: true });
+                        }}
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Warehouse / Merchant
+                      </Button>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <FormField
-                        control={form.control}
-                        name="courierConfig.steadfast.apiKey"
-                        render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel className="font-bold text-xs">Steadfast API Key</FormLabel>
-                            <FormControl>
-                              <Input type="text" placeholder="e.g. Okblxdrgj9qqzyzajhvmc3is3nnaxcd8" {...field} className="h-10 rounded-lg text-xs font-mono" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="courierConfig.steadfast.secretKey"
-                        render={({ field }) => (
-                          <FormItem className="space-y-1">
-                            <FormLabel className="font-bold text-xs">Steadfast Secret Key</FormLabel>
-                            <FormControl>
-                              <Input type="text" placeholder="e.g. yq25rvb2a1iajxoznxtvofem" {...field} className="h-10 rounded-lg text-xs font-mono" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
+
+                    <p className="text-xs text-muted-foreground">
+                      Add multiple Steadfast merchant accounts (e.g. Dhaka Warehouse, Pirojpur / Janopriyo, Jiapixel Main). When booking an order, you can pick which account to send the parcel from.
+                    </p>
+
+                    {(() => {
+                      const accounts = form.watch('courierConfig.steadfastAccounts') || [];
+                      if (accounts.length === 0) {
+                        return (
+                          <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                            No Steadfast accounts added yet. Click <strong>Add Warehouse / Merchant</strong> above to configure your first account.
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="space-y-3">
+                          {accounts.map((acc, idx) => (
+                            <div
+                              key={acc.id || idx}
+                              className={`p-3.5 rounded-xl border bg-background space-y-3 ${
+                                acc.isDefault ? 'border-primary/40 ring-1 ring-primary/15' : 'border-border'
+                              }`}
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-bold text-foreground">
+                                    #{idx + 1} {acc.name || `Warehouse ${idx + 1}`}
+                                  </span>
+                                  {acc.isDefault && (
+                                    <Badge variant="secondary" className="text-[10px] h-5 px-2 bg-primary/10 text-primary border-primary/20">
+                                      Default
+                                    </Badge>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  {!acc.isDefault && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 text-[11px] px-2 text-muted-foreground hover:text-primary gap-1"
+                                      onClick={() => {
+                                        const updated = accounts.map((a, i) => ({
+                                          ...a,
+                                          isDefault: i === idx,
+                                        }));
+                                        form.setValue('courierConfig.steadfastAccounts', updated, { shouldDirty: true });
+                                      }}
+                                    >
+                                      <Star className="h-3 w-3" />
+                                      Set Default
+                                    </Button>
+                                  )}
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+                                    title="Remove account"
+                                    onClick={() => {
+                                      const filtered = accounts.filter((_, i) => i !== idx);
+                                      if (filtered.length > 0 && !filtered.some((a) => a.isDefault)) {
+                                        filtered[0] = { ...filtered[0], isDefault: true };
+                                      }
+                                      form.setValue('courierConfig.steadfastAccounts', filtered, { shouldDirty: true });
+                                      if (filtered.length === 0) {
+                                        form.setValue('courierConfig.steadfast.apiKey', '');
+                                        form.setValue('courierConfig.steadfast.secretKey', '');
+                                      }
+                                    }}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <div className="space-y-1">
+                                  <Label className="font-bold text-xs">Warehouse / Merchant Name</Label>
+                                  <Input
+                                    type="text"
+                                    placeholder="e.g. Janopriyo (Pirojpur)"
+                                    value={acc.name || ''}
+                                    onChange={(e) => {
+                                      const updated = accounts.map((a, i) =>
+                                        i === idx ? { ...a, name: e.target.value } : a
+                                      );
+                                      form.setValue('courierConfig.steadfastAccounts', updated, { shouldDirty: true });
+                                    }}
+                                    className="h-10 rounded-lg text-xs"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="font-bold text-xs">API Key</Label>
+                                  <Input
+                                    type="text"
+                                    placeholder="Steadfast API Key"
+                                    value={acc.apiKey || ''}
+                                    onChange={(e) => {
+                                      const updated = accounts.map((a, i) =>
+                                        i === idx ? { ...a, apiKey: e.target.value } : a
+                                      );
+                                      form.setValue('courierConfig.steadfastAccounts', updated, { shouldDirty: true });
+                                      if (acc.isDefault) {
+                                        form.setValue('courierConfig.steadfast.apiKey', e.target.value);
+                                      }
+                                    }}
+                                    className="h-10 rounded-lg text-xs font-mono"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="font-bold text-xs">Secret Key</Label>
+                                  <Input
+                                    type="text"
+                                    placeholder="Steadfast Secret Key"
+                                    value={acc.secretKey || ''}
+                                    onChange={(e) => {
+                                      const updated = accounts.map((a, i) =>
+                                        i === idx ? { ...a, secretKey: e.target.value } : a
+                                      );
+                                      form.setValue('courierConfig.steadfastAccounts', updated, { shouldDirty: true });
+                                      if (acc.isDefault) {
+                                        form.setValue('courierConfig.steadfast.secretKey', e.target.value);
+                                      }
+                                    }}
+                                    className="h-10 rounded-lg text-xs font-mono"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Pathao Courier */}
