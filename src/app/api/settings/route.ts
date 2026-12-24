@@ -129,7 +129,35 @@ export async function GET() {
     const isAdmin = ['admin', 'super_admin'].includes(role);
 
     if (!isAdmin) {
-      return NextResponse.json(sanitizePublicSettings(fullSettings));
+      const publicData: any = sanitizePublicSettings(fullSettings);
+      if (['manager', 'moderator', 'warehouse_manager'].includes(role)) {
+        const { getWarehouses, getWarehousesForManager } = await import('@/lib/steadfastAccounts');
+        const visibleAccounts =
+          role === 'warehouse_manager'
+            ? getWarehousesForManager(rawSettings?.courierConfig, session?.user?.id)
+            : getWarehouses(rawSettings?.courierConfig);
+        const hasAnySteadfast = visibleAccounts.some((a) => Boolean(a.apiKey && a.secretKey));
+        publicData.courierConfig = {
+          activeProvider: rawSettings?.courierConfig?.activeProvider || 'none',
+          steadfast: hasAnySteadfast ? { apiKey: 'configured', secretKey: 'configured' } : null,
+          steadfastAccounts: visibleAccounts.map((a) => ({
+            id: a.id,
+            name: a.name,
+            apiKey: a.apiKey ? 'configured' : '',
+            secretKey: a.secretKey ? 'configured' : '',
+            isDefault: a.isDefault,
+            managerUserId: a.managerUserId,
+            managerName: a.managerName,
+            pathaoStoreId: a.pathaoStoreId || '',
+            redxPickupStoreId: a.redxPickupStoreId || '',
+          })),
+          pathao: rawSettings?.courierConfig?.pathao?.clientId
+            ? { clientId: 'configured', clientSecret: 'configured', storeId: rawSettings?.courierConfig?.pathao?.storeId || '' }
+            : null,
+          redx: rawSettings?.courierConfig?.redx?.apiKey ? { apiKey: 'configured' } : null,
+        };
+      }
+      return NextResponse.json(publicData);
     }
 
     if (role !== 'super_admin') {
@@ -218,13 +246,25 @@ export async function POST(req: NextRequest) {
     // Sync default steadfastAccount into legacy courierConfig.steadfast for backwards compatibility
     if (allowedBody.courierConfig && Array.isArray(allowedBody.courierConfig.steadfastAccounts)) {
       const cleanedAccounts = allowedBody.courierConfig.steadfastAccounts
-        .filter((a: any) => a && (a.name?.trim() || a.apiKey?.trim() || a.secretKey?.trim()))
+        .filter(
+          (a: any) =>
+            a &&
+            (a.name?.trim() ||
+              a.apiKey?.trim() ||
+              a.secretKey?.trim() ||
+              a.pathaoStoreId?.trim() ||
+              a.redxPickupStoreId?.trim())
+        )
         .map((a: any, idx: number) => ({
           id: String(a.id || `sf-${Date.now()}-${idx + 1}`).trim(),
           name: String(a.name || `Warehouse ${idx + 1}`).trim(),
           apiKey: String(a.apiKey || '').trim(),
           secretKey: String(a.secretKey || '').trim(),
           isDefault: Boolean(a.isDefault),
+          managerUserId: a.managerUserId ? String(a.managerUserId).trim() : '',
+          managerName: a.managerName ? String(a.managerName).trim() : '',
+          pathaoStoreId: a.pathaoStoreId ? String(a.pathaoStoreId).trim() : '',
+          redxPickupStoreId: a.redxPickupStoreId ? String(a.redxPickupStoreId).trim() : '',
         }));
       if (cleanedAccounts.length > 0 && !cleanedAccounts.some((a: any) => a.isDefault)) {
         cleanedAccounts[0].isDefault = true;
@@ -233,11 +273,13 @@ export async function POST(req: NextRequest) {
         ...allowedBody.courierConfig,
         steadfastAccounts: cleanedAccounts,
       };
-      const defaultAcc = cleanedAccounts.find((a: any) => a.isDefault) || cleanedAccounts[0];
-      if (defaultAcc && defaultAcc.apiKey && defaultAcc.secretKey) {
+      const defaultSteadfastAcc =
+        cleanedAccounts.find((a: any) => a.isDefault && a.apiKey && a.secretKey) ||
+        cleanedAccounts.find((a: any) => a.apiKey && a.secretKey);
+      if (defaultSteadfastAcc) {
         allowedBody.courierConfig.steadfast = {
-          apiKey: defaultAcc.apiKey,
-          secretKey: defaultAcc.secretKey,
+          apiKey: defaultSteadfastAcc.apiKey,
+          secretKey: defaultSteadfastAcc.secretKey,
         };
       }
     }

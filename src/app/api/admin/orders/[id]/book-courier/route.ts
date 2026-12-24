@@ -5,7 +5,7 @@ import GlobalSettings from '@/models/GlobalSettings';
 import { SteadfastProvider } from '@/lib/shipping/providers/steadfast';
 import { PathaoProvider } from '@/lib/shipping/providers/pathao';
 import { RedXProvider } from '@/lib/shipping/providers/redx';
-import { resolveSteadfastAccount } from '@/lib/steadfastAccounts';
+import { resolveSteadfastAccount, resolveWarehouse, getWarehousesForManager } from '@/lib/steadfastAccounts';
 import { auth } from '@/auth';
 import connectToDatabase from '@/lib/db';
 
@@ -15,7 +15,8 @@ export async function POST(
 ) {
   try {
     const session = await auth();
-    if (!session || !(['admin', 'super_admin', 'manager', 'moderator'].includes((session?.user as any)?.role))) {
+    const currentRole = (session?.user as any)?.role;
+    if (!session || !(['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(currentRole))) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
@@ -78,7 +79,20 @@ export async function POST(
     }
 
     const { steadfast, pathao, redx } = settings.courierConfig;
-    const resolvedSteadfast = resolveSteadfastAccount(settings.courierConfig, body.courierAccountId);
+    const isWarehouseManager = currentRole === 'warehouse_manager';
+    let targetAccountId = body.courierAccountId || order.warehouseId;
+    if (isWarehouseManager) {
+      const myWarehouses = getWarehousesForManager(settings.courierConfig, session.user?.id);
+      const myIds = new Set(myWarehouses.map((w) => w.id));
+      const orderWhId = order.warehouseId || order.shippingDetails?.courierAccountId;
+      if (!orderWhId || !myIds.has(orderWhId)) {
+        await Order.updateOne({ _id: id }, { $unset: { 'shippingDetails.courierStatus': '' } });
+        return NextResponse.json({ message: 'Access denied: Order belongs to another warehouse.' }, { status: 403 });
+      }
+      targetAccountId = myIds.has(body.courierAccountId) ? body.courierAccountId : orderWhId;
+    }
+    const resolvedSteadfast = resolveSteadfastAccount(settings.courierConfig, targetAccountId);
+    const resolvedWarehouse = resolveWarehouse(settings.courierConfig, targetAccountId);
     const requestedProvider = body.provider || body.courier || (resolvedSteadfast ? 'steadfast' : pathao?.clientId ? 'pathao' : redx?.apiKey ? 'redx' : 'none');
 
     let provider = null;
@@ -98,7 +112,7 @@ export async function POST(
       return NextResponse.json({ message: 'At least one address part is required' }, { status: 400 });
     }
 
-    let orderStoreId = body.store_id;
+    let orderStoreId = body.store_id || (requestedProvider === 'pathao' ? resolvedWarehouse?.pathaoStoreId : requestedProvider === 'redx' ? (body.pickup_store_id || resolvedWarehouse?.redxPickupStoreId) : undefined);
     if (!orderStoreId && order.resellerId) {
       const Reseller = (await import('@/models/Reseller')).default;
       const reseller = await Reseller.findById(order.resellerId);
@@ -149,12 +163,14 @@ export async function POST(
       provider = new PathaoProvider({
         clientId: pathao.clientId,
         clientSecret: pathao.clientSecret,
-        storeId: body.store_id || pathao.storeId,
+        storeId: orderStoreId || pathao.storeId,
         username: pathao.username,
         password: pathao.password,
         isSandbox: pathao.isSandbox,
       });
       courierName = 'Pathao';
+      courierAccountId = resolvedWarehouse?.id;
+      courierAccountName = resolvedWarehouse?.name;
     } else if (requestedProvider === 'redx') {
       if (!redx?.apiKey) {
         return NextResponse.json({ message: 'RedX API Key is missing in Settings > Courier.' }, { status: 400 });
@@ -164,6 +180,8 @@ export async function POST(
         isSandbox: redx.isSandbox,
       });
       courierName = 'RedX';
+      courierAccountId = resolvedWarehouse?.id;
+      courierAccountName = resolvedWarehouse?.name;
     } else {
       return NextResponse.json({ message: 'No valid courier provider selected or configured.' }, { status: 400 });
     }

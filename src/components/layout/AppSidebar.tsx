@@ -538,30 +538,33 @@ function NavMain({
 }) {
   const { setOpenMobile, isMobile } = useSidebar()
 
+  const isWarehouseManager = role === 'warehouse_manager';
   const isLimitedStaff = role === 'manager' || role === 'moderator';
-  const allowedPrefixes = [
-    "/admin/dashboard",
-    "/admin/products",
-    "/admin/categories",
-    "/admin/brands",
-    "/admin/combos",
-    "/admin/upcoming-expiry",
-    "/admin/low-stock",
-    "/admin/orders",
-    "/admin/offers",
-    "/admin/coupons",
-    "/admin/chalans",
-    "/admin/bills",
-    "/admin/abandoned-carts",
-    "/admin/cms",
-    "/admin/landing-pages",
-    "/admin/catalog",
-    "/admin/blogs",
-    "/admin/subscribers",
-    "/admin/fraud-checker",
-    "/admin/marketing",
-    "/admin/inbox"
-  ];
+  const allowedPrefixes = isWarehouseManager
+    ? ["/admin/orders"]
+    : [
+        "/admin/dashboard",
+        "/admin/products",
+        "/admin/categories",
+        "/admin/brands",
+        "/admin/combos",
+        "/admin/upcoming-expiry",
+        "/admin/low-stock",
+        "/admin/orders",
+        "/admin/offers",
+        "/admin/coupons",
+        "/admin/chalans",
+        "/admin/bills",
+        "/admin/abandoned-carts",
+        "/admin/cms",
+        "/admin/landing-pages",
+        "/admin/catalog",
+        "/admin/blogs",
+        "/admin/subscribers",
+        "/admin/fraud-checker",
+        "/admin/marketing",
+        "/admin/inbox"
+      ];
 
   const filteredItems = items.map(item => ({
     ...item,
@@ -569,7 +572,7 @@ function NavMain({
       if (subItem.superOnly && role !== 'super_admin') return false;
       if (subItem.requiresVercelUsage && !showVercelUsage) return false;
       if (subItem.requiresUnifiedInbox && !showUnifiedInbox) return false;
-      if (isLimitedStaff) {
+      if (isLimitedStaff || isWarehouseManager) {
         return allowedPrefixes.some(prefix => subItem.url === prefix || subItem.url.startsWith(prefix + "/") || subItem.url.startsWith(prefix + "?"));
       }
       return true;

@@ -80,7 +80,7 @@ export async function PUT(
       'name', 'slug', 'description', 'price', 'salePrice', 'purchasePrice', 'resellerPrice', 'discountRate',
       'sku', 'barcode', 'stock', 'weight', 'categories', 'brand', 'tags', 'images', 'batches',
       'attributes', 'variants', 'isFeatured', 'isNewArrival', 'isFlashSale', 'isFreeDelivery', 'isPublished', 'isShared', 'isMotherProduct', 'isApprovedByAdmin', 'deliveryCharge',
-      'metaTitle', 'metaDescription', 'videoUrl'
+      'metaTitle', 'metaDescription', 'videoUrl', 'courierAccountId'
     ];
     const safeUpdate: any = {};
 
@@ -100,7 +100,7 @@ export async function PUT(
         if (key === 'metaDescription') {
           value = value ? String(value).slice(0, 160) : '';
         }
-        if (key === 'videoUrl') {
+        if (key === 'videoUrl' || key === 'courierAccountId') {
           value = value ? String(value).trim() : '';
         }
 

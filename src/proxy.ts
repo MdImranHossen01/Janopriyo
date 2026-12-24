@@ -232,6 +232,9 @@ const authProxy = auth(async (req) => {
 
   // ── 3. Redirect logged-in users away from auth pages ──────────────────────
   if (isAuthRoute && isLoggedIn) {
+    if (role === "warehouse_manager") {
+      return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/orders"));
+    }
     if (role === "admin" || role === "super_admin" || role === "manager" || role === "moderator") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/dashboard"));
     }
@@ -247,8 +250,15 @@ const authProxy = auth(async (req) => {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/login"));
     }
 
-    if (role !== "admin" && role !== "super_admin" && role !== "manager" && role !== "moderator") {
+    if (role !== "admin" && role !== "super_admin" && role !== "manager" && role !== "moderator" && role !== "warehouse_manager") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/"));
+    }
+
+    if (role === "warehouse_manager") {
+      const isOrdersPath = nextUrl.pathname === "/admin/orders" || nextUrl.pathname.startsWith("/admin/orders/");
+      if (!isOrdersPath) {
+        return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/orders"));
+      }
     }
 
     if (role === "manager" || role === "moderator") {
@@ -291,6 +301,9 @@ const authProxy = auth(async (req) => {
   // ── 5. /dashboard redirect ─────────────────────────────────────────────────
   // Note: /dashboard/wishlist is customer-facing and must never redirect away!
   if (nextUrl.pathname === "/dashboard") {
+    if (role === "warehouse_manager") {
+      return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/orders"));
+    }
     if (role === "admin" || role === "super_admin" || role === "manager" || role === "moderator") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/dashboard"));
     }

@@ -35,8 +35,10 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  Copy
+  Copy,
+  Warehouse
 } from 'lucide-react';
+import { getWarehouses, SteadfastAccount } from '@/lib/steadfastAccounts';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -51,6 +53,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import {
   Dialog,
@@ -136,6 +140,11 @@ function ProductsContent() {
   const initialReseller = searchParams.get('resellerId') || 'all';
   const [resellerFilter, setResellerFilter] = useState<string>(initialReseller);
 
+  // Warehouse Filter State
+  const [warehouses, setWarehouses] = useState<SteadfastAccount[]>([]);
+  const initialWarehouse = searchParams.get('warehouseId') || 'all';
+  const [warehouseFilter, setWarehouseFilter] = useState<string>(initialWarehouse);
+
   // Add to Mother Shop Modal State
   const [addToMotherModalOpen, setAddToMotherModalOpen] = useState(false);
   const [selectedResellerProduct, setSelectedResellerProduct] = useState<AdminProduct | null>(null);
@@ -152,7 +161,8 @@ function ProductsContent() {
     page = currentPage,
     tab = activeTab,
     reseller = resellerFilter,
-    searchQuery = search
+    searchQuery = search,
+    warehouse = warehouseFilter
   ) => {
     try {
       setLoading(true);
@@ -163,6 +173,9 @@ function ProductsContent() {
       });
       if (reseller && reseller !== 'all') {
         queryParams.set('resellerId', reseller);
+      }
+      if (warehouse && warehouse !== 'all') {
+        queryParams.set('warehouseId', warehouse);
       }
       if (searchQuery && searchQuery.trim()) {
         queryParams.set('search', searchQuery.trim());
@@ -255,6 +268,21 @@ function ProductsContent() {
     fetchProducts(undefined, 1, targetTab, val, activeSearch);
   };
 
+  const handleWarehouseChange = (val: string) => {
+    setWarehouseFilter(val);
+    setCurrentPage(1);
+
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('page', '1');
+    if (val !== 'all') {
+      params.set('warehouseId', val);
+    } else {
+      params.delete('warehouseId');
+    }
+    router.push(`?${params.toString()}`);
+    fetchProducts(undefined, 1, activeTab, resellerFilter, search, val);
+  };
+
   const openAddToMotherModal = (product: AdminProduct) => {
     setSelectedResellerProduct(product);
     setMotherSellingPrice(String(product.salePrice || product.price || 0));
@@ -339,7 +367,7 @@ function ProductsContent() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchProducts(controller.signal, currentPage, activeTab, initialReseller, initialSearch);
+    fetchProducts(controller.signal, currentPage, activeTab, initialReseller, initialSearch, initialWarehouse);
     return () => controller.abort();
   }, []);
 
@@ -368,13 +396,22 @@ function ProductsContent() {
     };
   }, [search]);
 
-  // Fetch resellers for the filter dropdown
+  // Fetch resellers & warehouses for the filter dropdowns
   useEffect(() => {
     fetch('/api/admin/resellers')
       .then(res => res.json())
       .then(data => {
         if (data.resellers && Array.isArray(data.resellers)) {
           setResellers(data.resellers);
+        }
+      })
+      .catch(console.error);
+
+    fetch('/api/settings')
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (data?.courierConfig) {
+          setWarehouses(getWarehouses(data.courierConfig));
         }
       })
       .catch(console.error);
@@ -701,6 +738,9 @@ function ProductsContent() {
       const exportUrl = new URLSearchParams({ page: '1', limit: '1000', tab: activeTab });
       if (resellerFilter !== 'all') {
         exportUrl.set('resellerId', resellerFilter);
+      }
+      if (warehouseFilter !== 'all') {
+        exportUrl.set('warehouseId', warehouseFilter);
       }
       const response = await fetch(`/api/products?${exportUrl.toString()}`);
       if (response.ok) {
@@ -1134,13 +1174,72 @@ function ProductsContent() {
           </DropdownMenu>
         </div>
 
-        {(resellerFilter !== 'all' || search) && (
+        {/* Warehouse Filter Dropdown */}
+        {warehouses.length > 0 && (
+          <div className="w-full sm:w-48 shrink-0">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="h-9 w-full justify-between px-3 text-xs sm:text-sm font-normal bg-background">
+                  <span className="truncate flex items-center gap-1.5">
+                    <Warehouse className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                    {warehouseFilter === 'all'
+                      ? 'All Warehouses'
+                      : warehouseFilter === 'unassigned'
+                      ? 'Unassigned (Default)'
+                      : warehouses.find(w => w.id === warehouseFilter)?.name || 'Warehouse'}
+                  </span>
+                  <ChevronDown className="ml-2 h-4 w-4 opacity-50 shrink-0" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-[220px] max-h-[300px] overflow-y-auto">
+                <DropdownMenuLabel className="text-xs">Filter by Warehouse</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    onClick={() => handleWarehouseChange('all')}
+                    className={warehouseFilter === 'all' ? "bg-accent font-bold" : ""}
+                  >
+                    All Warehouses
+                  </DropdownMenuItem>
+                  {warehouses.map((w) => (
+                    <DropdownMenuItem
+                      key={w.id}
+                      onClick={() => handleWarehouseChange(w.id)}
+                      className={warehouseFilter === w.id ? "bg-accent font-bold" : ""}
+                    >
+                      <span className="truncate">{w.name}</span>
+                      {w.isDefault && <span className="ml-auto text-[10px] text-muted-foreground pl-2">Default</span>}
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => handleWarehouseChange('unassigned')}
+                    className={warehouseFilter === 'unassigned' ? "bg-accent font-bold" : ""}
+                  >
+                    Unassigned (Default)
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
+
+        {(resellerFilter !== 'all' || warehouseFilter !== 'all' || search) && (
           <Button
             variant="ghost"
             size="sm"
             onClick={() => {
               setSearch('');
-              handleResellerChange('all', '');
+              setWarehouseFilter('all');
+              const params = new URLSearchParams(searchParams.toString());
+              params.delete('resellerId');
+              params.delete('warehouseId');
+              params.delete('search');
+              params.set('page', '1');
+              setResellerFilter('all');
+              setCurrentPage(1);
+              router.push(`?${params.toString()}`);
+              fetchProducts(undefined, 1, activeTab, 'all', '', 'all');
             }}
             className="text-xs text-muted-foreground hover:text-primary shrink-0 h-9 px-2.5"
           >

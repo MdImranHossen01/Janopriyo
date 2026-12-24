@@ -42,6 +42,7 @@ async function handleSyncCourierStatus(req: NextRequest) {
         role === 'super_admin' ||
         role === 'manager' ||
         role === 'moderator' ||
+        role === 'warehouse_manager' ||
         email === 'imranshuvo101@gmail.com';
     } catch {
       isAdminAuthorized = false;

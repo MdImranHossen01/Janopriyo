@@ -5,6 +5,7 @@ import Order from '@/models/Order';
 import '@/models/Product';
 import GlobalSettings from '@/models/GlobalSettings';
 import { RedXProvider } from '@/lib/shipping/providers/redx';
+import { resolveWarehouse, getWarehousesForManager } from '@/lib/steadfastAccounts';
 
 function computeOrderWeight(
   items: Array<{
@@ -50,7 +51,7 @@ function computeOrderWeight(
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
-    if (!session || !(['admin', 'super_admin', 'manager', 'moderator', 'reseller'].includes((session.user as any)?.role))) {
+    if (!session || !(['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager', 'reseller'].includes((session.user as any)?.role))) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
@@ -70,6 +71,12 @@ export async function GET(req: NextRequest) {
     });
 
     const searchParams = req.nextUrl.searchParams;
+    const type = searchParams.get('type') || searchParams.get('action') || 'areas';
+
+    if (type === 'stores' || type === 'pickup_stores') {
+      const stores = await provider.getPickupStores();
+      return NextResponse.json({ stores: stores || [] });
+    }
     const postCode = searchParams.get('post_code') || searchParams.get('postCode') || undefined;
     const district = searchParams.get('district') || searchParams.get('district_name') || undefined;
     const search = searchParams.get('search')?.toLowerCase()?.trim() || undefined;
@@ -94,12 +101,13 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const session = await auth();
-    if (!session || !(['admin', 'super_admin', 'manager', 'moderator'].includes((session.user as any)?.role))) {
+    const currentRole = (session?.user as any)?.role;
+    if (!session || !(['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(currentRole))) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
     const body = await req.json();
-    const { orderIds, area_id, note, weight } = body;
+    const { orderIds, area_id, note, weight, courierAccountId, pickup_store_id } = body;
 
     if (!orderIds || !Array.isArray(orderIds) || orderIds.length === 0) {
       return NextResponse.json({ message: 'Order IDs are required' }, { status: 400 });
@@ -115,6 +123,11 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
+    const isWarehouseManager = currentRole === 'warehouse_manager';
+    const allowedWarehouseIds = isWarehouseManager
+      ? new Set(getWarehousesForManager(settings?.courierConfig, session.user?.id).map((w) => w.id))
+      : null;
+
     const provider = new RedXProvider({
       apiKey: redxConfig.apiKey,
       isSandbox: redxConfig.isSandbox,
@@ -124,16 +137,34 @@ export async function POST(req: NextRequest) {
 
     for (const orderId of orderIds) {
       try {
-        const order = await Order.findById(orderId).populate('items.product', 'weight variants');
+        const order = await Order.findById(orderId).populate('items.product', 'weight variants courierAccountId');
         if (!order) {
           results.push({ id: orderId, success: false, message: 'Order not found' });
           continue;
+        }
+
+        if (isWarehouseManager) {
+          const orderWhId = order.warehouseId || order.shippingDetails?.courierAccountId;
+          if (!orderWhId || !allowedWarehouseIds?.has(orderWhId)) {
+            results.push({ id: orderId, success: false, message: 'Access denied: Order belongs to another warehouse' });
+            continue;
+          }
         }
 
         if (order.shippingDetails?.consignmentId) {
           results.push({ id: orderId, success: false, message: 'Order already booked with courier' });
           continue;
         }
+
+        const firstProductWh = (order.items || []).find((i: any) => i?.product?.courierAccountId)?.product
+          ? ((order.items || []).find((i: any) => i?.product?.courierAccountId)?.product as any)?.courierAccountId
+          : undefined;
+        let targetWhId = courierAccountId || order.warehouseId || firstProductWh;
+        if (isWarehouseManager && allowedWarehouseIds && (!targetWhId || !allowedWarehouseIds.has(targetWhId))) {
+          targetWhId = order.warehouseId || Array.from(allowedWarehouseIds)[0];
+        }
+        const resolvedWarehouse = resolveWarehouse(settings?.courierConfig, targetWhId);
+        const resolvedPickupStoreId = pickup_store_id || resolvedWarehouse?.redxPickupStoreId || undefined;
 
         const addr = order.shippingAddress || {};
         const addressParts = [addr.street, addr.city, addr.state, addr.zipCode].filter(Boolean);
@@ -160,6 +191,7 @@ export async function POST(req: NextRequest) {
           cod_amount: order.paymentStatus === 'Paid' ? 0 : (order.totalAmount || 0),
           note: (note ? `${note}${pickupNote}` : `Order #${order.shortId || order._id.toString().slice(-8).toUpperCase()} - ${itemsSummary.slice(0, 60)}${pickupNote}`).slice(0, 160),
           area_id: area_id || 1,
+          ...(resolvedPickupStoreId ? { store_id: resolvedPickupStoreId, pickup_store_id: resolvedPickupStoreId } : {}),
           item_weight: Number(weight) > 0 ? Number(weight) : computeOrderWeight(order.items),
           item_quantity: (order.items || []).reduce((acc: number, i: any) => acc + (i.quantity || 1), 0) || 1,
           item_description: itemsSummary.slice(0, 100) || 'Parcel',
@@ -170,6 +202,7 @@ export async function POST(req: NextRequest) {
         if (response.success) {
           order.shippingDetails = {
             courierName: 'RedX',
+            ...(resolvedWarehouse ? { courierAccountId: resolvedWarehouse.id, courierAccountName: resolvedWarehouse.name } : {}),
             consignmentId: response.consignment_id?.toString(),
             trackingId: response.tracking_code?.toString(),
             trackingUrl: response.tracking_url || `https://redx.com.bd/track-parcel/?trackingId=${response.tracking_code}`,

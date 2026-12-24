@@ -68,6 +68,7 @@ export interface IProduct extends Document {
   metaTitle?: string;
   metaDescription?: string;
   videoUrl?: string;
+  courierAccountId?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -106,6 +107,7 @@ const ProductSchema: Schema<IProduct> = new Schema(
     },
     stock: { type: Number, required: true, default: 0, min: [0, 'Stock cannot be negative'] },
     weight: { type: Number, min: [0, 'Weight cannot be negative'] },
+    courierAccountId: { type: String, trim: true, default: '', index: true },
     categories: [{ type: Schema.Types.ObjectId, ref: 'Category' }],
     brand: { type: Schema.Types.ObjectId, ref: 'Brand' },
     tags: [{ type: String }],

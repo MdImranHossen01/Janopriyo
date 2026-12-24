@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
+import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Pagination } from '@/components/ui/pagination';
-import { getSteadfastAccounts } from '@/lib/steadfastAccounts';
+import { getSteadfastAccounts, getWarehouses } from '@/lib/steadfastAccounts';
 import {
   Table,
   TableBody,
@@ -39,6 +40,7 @@ import {
   Copy,
   Search,
   RefreshCw,
+  Warehouse,
 } from 'lucide-react';
 
 const WhatsAppIcon = (props: React.SVGProps<SVGSVGElement>) => (
@@ -87,6 +89,8 @@ function FraudCheckBadge({ phone, initialData }: { phone?: string; initialData?:
 }
 
 function OrdersContent() {
+  const { data: session } = useSession();
+  const isWarehouseManager = (session?.user as any)?.role === 'warehouse_manager';
   const router = useRouter();
   const searchParams = useSearchParams();
   const [currentPage, setCurrentPage] = useState(Math.max(1, parseInt(searchParams.get('page') || '1')));
@@ -110,6 +114,7 @@ function OrdersContent() {
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState(searchParams.get('search') || '');
   const [resellers, setResellers] = useState<any[]>([]);
   const [resellerFilter, setResellerFilter] = useState(searchParams.get('resellerId') || 'all');
+  const [warehouseFilter, setWarehouseFilter] = useState(searchParams.get('warehouseId') || 'all');
   const [commissionFilter, setCommissionFilter] = useState(searchParams.get('commissionStatus') || 'All');
   const [filterLastContacted, setFilterLastContacted] = useState(searchParams.get('filterLastContacted') || 'all');
   const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || 'All');
@@ -126,19 +131,21 @@ function OrdersContent() {
   const [bulkActionLoading, setBulkActionLoading] = useState(false);
   const [settings, setSettings] = useState<any>(null);
   const steadfastAccounts = getSteadfastAccounts(settings?.courierConfig);
+  const warehouses = getWarehouses(settings?.courierConfig);
   const isSteadfastConfigured = steadfastAccounts.length > 0;
   const isPathaoConfigured = Boolean(settings?.courierConfig?.pathao?.clientId && settings?.courierConfig?.pathao?.clientSecret);
   const isRedxConfigured = Boolean(settings?.courierConfig?.redx?.apiKey);
   const [isSyncingCouriers, setIsSyncingCouriers] = useState(false);
  
-  // Debounce search term
+  // Debounce search term (skip initial mount / no-op to prevent extra API call & resetting ?page=N)
   useEffect(() => {
+    if (searchTerm === debouncedSearchTerm) return;
     const handler = setTimeout(() => {
       setDebouncedSearchTerm(searchTerm);
       setCurrentPage(1);
     }, 500);
     return () => clearTimeout(handler);
-  }, [searchTerm]);
+  }, [searchTerm, debouncedSearchTerm]);
  
   // Sync state to URL search parameters when filters change
   useEffect(() => {
@@ -161,6 +168,9 @@ function OrdersContent() {
     if (resellerFilter !== 'all') {
       params.set('resellerId', resellerFilter);
     }
+    if (warehouseFilter !== 'all') {
+      params.set('warehouseId', warehouseFilter);
+    }
     if (commissionFilter !== 'All') {
       params.set('commissionStatus', commissionFilter);
     }
@@ -170,7 +180,7 @@ function OrdersContent() {
     if (currentQuery !== newQuery) {
       router.push(`/admin/orders?${newQuery}`);
     }
-  }, [currentPage, statusFilter, debouncedSearchTerm, dateFilter.from, dateFilter.to, resellerFilter, commissionFilter]);
+  }, [currentPage, statusFilter, debouncedSearchTerm, dateFilter.from, dateFilter.to, resellerFilter, warehouseFilter, commissionFilter]);
 
   const handleDownloadInvoice = async (order: any) => {
     try {
@@ -201,7 +211,12 @@ function OrdersContent() {
     await printStickerInvoice(toPrint, settings);
   };
 
+  const fetchAbortRef = useRef<AbortController | null>(null);
+
   const fetchOrders = async (pageVal = currentPage) => {
+    fetchAbortRef.current?.abort();
+    const controller = new AbortController();
+    fetchAbortRef.current = controller;
     setLoading(true);
     try {
       const queryParams = new URLSearchParams({
@@ -217,10 +232,13 @@ function OrdersContent() {
       if (commissionFilter !== 'All') {
         queryParams.set('commissionStatus', commissionFilter);
       }
+      if (warehouseFilter !== 'all') {
+        queryParams.set('warehouseId', warehouseFilter);
+      }
       if (filterLastContacted !== 'all') {
         queryParams.set('filterLastContacted', filterLastContacted);
       }
-      const res = await fetch(`/api/orders?${queryParams.toString()}`);
+      const res = await fetch(`/api/orders?${queryParams.toString()}`, { signal: controller.signal });
       if (!res.ok) {
         throw new Error(`Failed to load orders: ${res.status} ${res.statusText}`);
       }
@@ -234,33 +252,40 @@ function OrdersContent() {
 
       // Also fetch settings once for the invoice generator
       if (!settings) {
-        const settingsRes = await fetch('/api/settings');
+        const settingsRes = await fetch('/api/settings', { signal: controller.signal });
         if (settingsRes.ok) {
           setSettings(await settingsRes.json());
         }
       }
     } catch (error: any) {
+      if (error?.name === 'AbortError') return;
       toast.error(error.message || 'Failed to load orders');
     } finally {
-      setLoading(false);
+      if (fetchAbortRef.current === controller) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchOrders(currentPage);
-  }, [currentPage, debouncedSearchTerm, statusFilter, dateFilter.from, dateFilter.to, resellerFilter, commissionFilter, filterLastContacted]);
+    return () => {
+      fetchAbortRef.current?.abort();
+    };
+  }, [currentPage, debouncedSearchTerm, statusFilter, dateFilter.from, dateFilter.to, resellerFilter, warehouseFilter, commissionFilter, filterLastContacted]);
 
-  // Fetch resellers for filter
+  // Fetch resellers for filter (skip for warehouse_manager to avoid unnecessary 401/403 API call)
   useEffect(() => {
+    if (isWarehouseManager) return;
     fetch('/api/admin/resellers')
-      .then(res => res.json())
+      .then(res => (res.ok ? res.json() : null))
       .then(data => {
-        if (data.resellers) {
+        if (data?.resellers) {
           setResellers(data.resellers);
         }
       })
       .catch(console.error);
-  }, []);
+  }, [isWarehouseManager]);
 
   useEffect(() => {
     const pageFromParams = Math.max(1, parseInt(searchParams.get('page') || '1'));
@@ -287,6 +312,10 @@ function OrdersContent() {
     const resellerFromParams = searchParams.get('resellerId') || 'all';
     if (resellerFromParams !== resellerFilter) {
       setResellerFilter(resellerFromParams);
+    }
+    const warehouseFromParams = searchParams.get('warehouseId') || 'all';
+    if (warehouseFromParams !== warehouseFilter) {
+      setWarehouseFilter(warehouseFromParams);
     }
   }, [searchParams]);
 
@@ -586,23 +615,66 @@ function OrdersContent() {
   const handleSendToPathao = async (ids: string[]) => {
     if (ids.length === 0) return;
 
-    const result = await Swal.fire({
-      title: 'Send to Pathao?',
-      text: `Are you sure you want to send ${ids.length} order(s) to Pathao Courier?`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonColor: '#e11d48',
-      confirmButtonText: 'Yes, send to Pathao!'
-    });
+    let chosenAccountId: string | undefined = warehouses.find((a) => a.isDefault)?.id || warehouses[0]?.id;
 
-    if (!result.isConfirmed) return;
+    if (ids.length === 1) {
+      const targetOrder = orders.find((o) => o._id === ids[0]);
+      const preferredId = targetOrder?.warehouseId;
+      if (preferredId && warehouses.some((a) => a.id === preferredId)) {
+        chosenAccountId = preferredId;
+      }
+    }
+
+    if (warehouses.length > 1) {
+      const optionsHtml = warehouses
+        .map(
+          (acc) =>
+            `<option value="${acc.id}" ${acc.id === chosenAccountId ? 'selected' : ''}>${acc.name}${acc.isDefault ? ' (Default)' : ''}${acc.pathaoStoreId ? ` — Store #${acc.pathaoStoreId}` : ''}</option>`
+        )
+        .join('');
+
+      const result = await Swal.fire({
+        title: 'Send to Pathao?',
+        html: `
+          <p class="text-sm mb-3">Send <strong>${ids.length}</strong> order(s) to Pathao Courier.</p>
+          <div style="text-align:left">
+            <label for="swal-pathao-warehouse" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;">Select Warehouse / Pathao Store</label>
+            <select id="swal-pathao-warehouse" class="swal2-select" style="width:100%;margin:0;padding:8px 10px;border-radius:8px;border:1px solid #d1d5db;font-size:13px;">
+              ${optionsHtml}
+            </select>
+          </div>
+        `,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#e11d48',
+        confirmButtonText: 'Yes, send to Pathao!',
+        preConfirm: () => {
+          const el = document.getElementById('swal-pathao-warehouse') as HTMLSelectElement | null;
+          return el?.value || chosenAccountId;
+        },
+      });
+
+      if (!result.isConfirmed) return;
+      chosenAccountId = result.value || chosenAccountId;
+    } else {
+      const result = await Swal.fire({
+        title: 'Send to Pathao?',
+        text: `Are you sure you want to send ${ids.length} order(s) to Pathao Courier?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#e11d48',
+        confirmButtonText: 'Yes, send to Pathao!'
+      });
+
+      if (!result.isConfirmed) return;
+    }
 
     setBulkActionLoading(true);
     try {
       const res = await fetch('/api/admin/courier/pathao', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderIds: ids }),
+        body: JSON.stringify({ orderIds: ids, ...(chosenAccountId ? { courierAccountId: chosenAccountId } : {}) }),
       });
 
       const data = await res.json();
@@ -629,23 +701,66 @@ function OrdersContent() {
   const handleSendToRedx = async (ids: string[]) => {
     if (ids.length === 0) return;
 
-    const result = await Swal.fire({
-      title: 'Send to RedX?',
-      text: `Are you sure you want to send ${ids.length} order(s) to RedX Courier?`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonColor: '#dc2626',
-      confirmButtonText: 'Yes, send to RedX!'
-    });
+    let chosenAccountId: string | undefined = warehouses.find((a) => a.isDefault)?.id || warehouses[0]?.id;
 
-    if (!result.isConfirmed) return;
+    if (ids.length === 1) {
+      const targetOrder = orders.find((o) => o._id === ids[0]);
+      const preferredId = targetOrder?.warehouseId;
+      if (preferredId && warehouses.some((a) => a.id === preferredId)) {
+        chosenAccountId = preferredId;
+      }
+    }
+
+    if (warehouses.length > 1) {
+      const optionsHtml = warehouses
+        .map(
+          (acc) =>
+            `<option value="${acc.id}" ${acc.id === chosenAccountId ? 'selected' : ''}>${acc.name}${acc.isDefault ? ' (Default)' : ''}${acc.redxPickupStoreId ? ` — Store #${acc.redxPickupStoreId}` : ''}</option>`
+        )
+        .join('');
+
+      const result = await Swal.fire({
+        title: 'Send to RedX?',
+        html: `
+          <p class="text-sm mb-3">Send <strong>${ids.length}</strong> order(s) to RedX Courier.</p>
+          <div style="text-align:left">
+            <label for="swal-redx-warehouse" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;">Select Warehouse / RedX Pickup Store</label>
+            <select id="swal-redx-warehouse" class="swal2-select" style="width:100%;margin:0;padding:8px 10px;border-radius:8px;border:1px solid #d1d5db;font-size:13px;">
+              ${optionsHtml}
+            </select>
+          </div>
+        `,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        confirmButtonText: 'Yes, send to RedX!',
+        preConfirm: () => {
+          const el = document.getElementById('swal-redx-warehouse') as HTMLSelectElement | null;
+          return el?.value || chosenAccountId;
+        },
+      });
+
+      if (!result.isConfirmed) return;
+      chosenAccountId = result.value || chosenAccountId;
+    } else {
+      const result = await Swal.fire({
+        title: 'Send to RedX?',
+        text: `Are you sure you want to send ${ids.length} order(s) to RedX Courier?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        confirmButtonText: 'Yes, send to RedX!'
+      });
+
+      if (!result.isConfirmed) return;
+    }
 
     setBulkActionLoading(true);
     try {
       const res = await fetch('/api/admin/courier/redx', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderIds: ids }),
+        body: JSON.stringify({ orderIds: ids, ...(chosenAccountId ? { courierAccountId: chosenAccountId } : {}) }),
       });
 
       const data = await res.json();
@@ -863,6 +978,54 @@ function OrdersContent() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+
+        {/* Warehouse Filter */}
+        {warehouses.length > 0 && (
+          <div className="w-full sm:w-44 shrink-0">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="h-10 w-full justify-between px-3 font-normal text-xs">
+                  <span className="truncate flex items-center gap-1.5">
+                    <Warehouse className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                    {warehouseFilter === 'all'
+                      ? 'All Warehouses'
+                      : warehouseFilter === 'unassigned'
+                      ? 'Unassigned'
+                      : warehouses.find(w => w.id === warehouseFilter)?.name || 'Warehouse'}
+                  </span>
+                  <ChevronDown className="ml-1.5 h-3.5 w-3.5 opacity-50 shrink-0" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56 max-h-[300px] overflow-y-auto">
+                <DropdownMenuLabel className="text-xs">Filter by Warehouse</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => { setWarehouseFilter('all'); setCurrentPage(1); }}
+                  className={warehouseFilter === 'all' ? 'bg-accent font-bold' : ''}
+                >
+                  All Warehouses
+                </DropdownMenuItem>
+                {warehouses.map((acc) => (
+                  <DropdownMenuItem
+                    key={acc.id}
+                    onClick={() => { setWarehouseFilter(acc.id); setCurrentPage(1); }}
+                    className={warehouseFilter === acc.id ? 'bg-accent font-bold' : ''}
+                  >
+                    <span className="truncate">{acc.name}</span>
+                    {acc.isDefault && <span className="ml-auto text-[10px] text-muted-foreground pl-2">Default</span>}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => { setWarehouseFilter('unassigned'); setCurrentPage(1); }}
+                  className={warehouseFilter === 'unassigned' ? 'bg-accent font-bold' : ''}
+                >
+                  Unassigned
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
 
         {/* Commission Status Filter */}
         <div className="w-full sm:w-40 shrink-0">
@@ -1991,10 +2154,6 @@ function OrdersContent() {
               totalPages={totalPages}
               onPageChange={(page) => {
                 setCurrentPage(page);
-                fetchOrders(page);
-                const params = new URLSearchParams(searchParams.toString());
-                params.set('page', page.toString());
-                router.push(`?${params.toString()}`);
               }}
             />
           </div>
@@ -2006,6 +2165,7 @@ function OrdersContent() {
         open={isDetailsOpen}
         onOpenChange={setIsDetailsOpen}
         onUpdate={fetchOrders}
+        initialSettings={settings}
       />
       <ManualOrderDialog
         open={isManualOrderOpen}

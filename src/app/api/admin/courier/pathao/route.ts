@@ -5,6 +5,7 @@ import Order from '@/models/Order';
 import '@/models/Product';
 import GlobalSettings from '@/models/GlobalSettings';
 import { PathaoProvider } from '@/lib/shipping/providers/pathao';
+import { resolveWarehouse, getWarehousesForManager } from '@/lib/steadfastAccounts';
 
 function computeOrderWeight(
   items: Array<{
@@ -50,7 +51,7 @@ function computeOrderWeight(
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
-    if (!session || !(['admin', 'super_admin', 'manager', 'moderator', 'reseller'].includes((session.user as any)?.role))) {
+    if (!session || !(['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager', 'reseller'].includes((session.user as any)?.role))) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
@@ -101,12 +102,13 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const session = await auth();
-    if (!session || !(['admin', 'super_admin', 'manager', 'moderator'].includes((session.user as any)?.role))) {
+    const currentRole = (session?.user as any)?.role;
+    if (!session || !(['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(currentRole))) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
     const body = await req.json();
-    const { orderIds, city_id, zone_id, area_id, store_id, note, weight } = body;
+    const { orderIds, city_id, zone_id, area_id, store_id, note, weight, courierAccountId } = body;
 
     if (!orderIds || !Array.isArray(orderIds) || orderIds.length === 0) {
       return NextResponse.json({ message: 'Order IDs are required' }, { status: 400 });
@@ -122,6 +124,11 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
+    const isWarehouseManager = currentRole === 'warehouse_manager';
+    const allowedWarehouseIds = isWarehouseManager
+      ? new Set(getWarehousesForManager(settings?.courierConfig, session.user?.id).map((w) => w.id))
+      : null;
+
     const provider = new PathaoProvider({
       clientId: pathaoConfig.clientId,
       clientSecret: pathaoConfig.clientSecret,
@@ -135,10 +142,18 @@ export async function POST(req: NextRequest) {
 
     for (const orderId of orderIds) {
       try {
-        const order = await Order.findById(orderId).populate('items.product', 'weight variants');
+        const order = await Order.findById(orderId).populate('items.product', 'weight variants courierAccountId');
         if (!order) {
           results.push({ id: orderId, success: false, message: 'Order not found' });
           continue;
+        }
+
+        if (isWarehouseManager) {
+          const orderWhId = order.warehouseId || order.shippingDetails?.courierAccountId;
+          if (!orderWhId || !allowedWarehouseIds?.has(orderWhId)) {
+            results.push({ id: orderId, success: false, message: 'Access denied: Order belongs to another warehouse' });
+            continue;
+          }
         }
 
         if (order.shippingDetails?.consignmentId) {
@@ -146,10 +161,19 @@ export async function POST(req: NextRequest) {
           continue;
         }
 
+        const firstProductWh = (order.items || []).find((i: any) => i?.product?.courierAccountId)?.product
+          ? ((order.items || []).find((i: any) => i?.product?.courierAccountId)?.product as any)?.courierAccountId
+          : undefined;
+        let targetWhId = courierAccountId || order.warehouseId || firstProductWh;
+        if (isWarehouseManager && allowedWarehouseIds && (!targetWhId || !allowedWarehouseIds.has(targetWhId))) {
+          targetWhId = order.warehouseId || Array.from(allowedWarehouseIds)[0];
+        }
+        const resolvedWarehouse = resolveWarehouse(settings?.courierConfig, targetWhId);
+
         const addr = order.shippingAddress || {};
         const addressParts = [addr.street, addr.city, addr.state, addr.zipCode].filter(Boolean);
 
-        let orderStoreId = store_id;
+        let orderStoreId = store_id || resolvedWarehouse?.pathaoStoreId || undefined;
         if (!orderStoreId && order.resellerId) {
           const Reseller = (await import('@/models/Reseller')).default;
           const reseller = await Reseller.findById(order.resellerId);
@@ -181,6 +205,7 @@ export async function POST(req: NextRequest) {
         if (response.success) {
           order.shippingDetails = {
             courierName: 'Pathao',
+            ...(resolvedWarehouse ? { courierAccountId: resolvedWarehouse.id, courierAccountName: resolvedWarehouse.name } : {}),
             consignmentId: response.consignment_id?.toString(),
             trackingId: response.tracking_code?.toString(),
             trackingUrl: response.tracking_url,

@@ -60,7 +60,9 @@ export default function LoginPage() {
 
       if (callbackUrl) {
         router.replace(callbackUrl);
-      } else if (role === 'admin' || role === 'super_admin') {
+      } else if (role === 'warehouse_manager') {
+        router.replace('/admin/orders');
+      } else if (role === 'admin' || role === 'super_admin' || role === 'manager' || role === 'moderator') {
         router.replace('/admin/dashboard');
       } else if (role === 'reseller') {
         router.replace('/reseller/dashboard');
@@ -101,7 +103,9 @@ export default function LoginPage() {
         } else {
           const sessionRes = await getSession();
           const role = (sessionRes?.user as any)?.role;
-          if (role === 'admin' || role === 'super_admin' || role === 'manager' || role === 'moderator') {
+          if (role === 'warehouse_manager') {
+            router.replace('/admin/orders');
+          } else if (role === 'admin' || role === 'super_admin' || role === 'manager' || role === 'moderator') {
             router.replace('/admin/dashboard');
           } else if (role === 'reseller') {
             router.replace('/reseller/dashboard');
@@ -203,7 +207,7 @@ export default function LoginPage() {
         <GoogleSignInButton
           variant="glass"
           disabled={isLoading}
-          callbackUrl={searchParams.get('callbackUrl') || searchParams.get('redirect') || '/'}
+          callbackUrl={searchParams.get('callbackUrl') || searchParams.get('redirect') || '/dashboard'}
         />
 
         <div className="text-center text-xs text-white/70 mt-5">
@@ -223,7 +227,7 @@ export default function LoginPage() {
           <GoogleSignInButton
             variant="default"
             disabled={isLoading}
-            callbackUrl={searchParams.get('callbackUrl') || searchParams.get('redirect') || '/'}
+            callbackUrl={searchParams.get('callbackUrl') || searchParams.get('redirect') || '/dashboard'}
           />
 
           <Form {...form}>
@@ -422,7 +426,7 @@ export default function LoginPage() {
               <GoogleSignInButton
                 variant="default"
                 disabled={isLoading}
-                callbackUrl={searchParams.get('callbackUrl') || searchParams.get('redirect') || '/'}
+                callbackUrl={searchParams.get('callbackUrl') || searchParams.get('redirect') || '/dashboard'}
               />
             </div>
 

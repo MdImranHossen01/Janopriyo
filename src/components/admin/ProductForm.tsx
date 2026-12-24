@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { useForm, useFieldArray, Resolver } from 'react-hook-form';
+import { getWarehouses, type SteadfastAccount } from '@/lib/steadfastAccounts';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@/components/ui/button';
@@ -111,6 +112,7 @@ const productSchema = z.object({
   isFreeDelivery: z.boolean().optional(),
   isPublished: z.boolean(),
   isShared: z.boolean().optional(),
+  courierAccountId: z.string().optional(),
   attributes: z.array(z.object({
     key: z.string(),
     value: z.string()
@@ -300,6 +302,7 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
     isFlashSale: initialData?.isFlashSale ?? false,
     isFreeDelivery: initialData?.isFreeDelivery ?? false,
     isShared: initialData?.isShared ?? true,
+    courierAccountId: initialData?.courierAccountId || '',
     attributes: initialData?.attributes || [],
     variants: (() => {
       if (!initialData?.variants) return [];
@@ -362,6 +365,19 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
   });
 
   const hasVariants = variantFields.length > 0;
+  const [warehouses, setWarehouses] = useState<SteadfastAccount[]>([]);
+
+  useEffect(() => {
+    if (isReseller) return;
+    fetch('/api/settings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.courierConfig) {
+          setWarehouses(getWarehouses(data.courierConfig));
+        }
+      })
+      .catch(() => {});
+  }, [isReseller]);
 
   const handleAddColorVariant = () => {
     // Immediately clean main gallery images and main pricing section when a variant is added
@@ -2074,6 +2090,31 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
                   className="h-4 w-4 accent-primary cursor-pointer hover:scale-110 transition-transform"
                 />
               </div>
+
+              {!isReseller && (
+                <div className="pt-3 border-t border-border space-y-1.5">
+                  <Label htmlFor="product-warehouse" className="text-xs font-bold">
+                    Warehouse / Steadfast Account
+                  </Label>
+                  <select
+                    id="product-warehouse"
+                    {...form.register('courierAccountId')}
+                    className="w-full h-10 rounded-lg border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-primary"
+                  >
+                    <option value="">-- Use Default Warehouse --</option>
+                    {warehouses.map((wh) => (
+                      <option key={wh.id} value={wh.id}>
+                        {wh.name}
+                        {wh.managerName ? ` — Manager: ${wh.managerName}` : ''}
+                        {wh.isDefault ? ' (Default)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-muted-foreground">
+                    Orders for this product will automatically route to this warehouse &amp; its assigned Warehouse Manager.
+                  </p>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

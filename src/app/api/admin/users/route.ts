@@ -189,12 +189,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Email or Mobile Number is required' }, { status: 400 });
     }
 
-    const allowedRoles = ['admin', 'manager', 'moderator', 'user'];
+    const allowedRoles = ['admin', 'manager', 'moderator', 'warehouse_manager', 'user'];
     const targetRole = allowedRoles.includes(role) ? role : 'admin';
     const roleLabels: Record<string, string> = {
       admin: 'Admin',
       manager: 'Manager',
       moderator: 'Moderator',
+      warehouse_manager: 'Warehouse Manager',
       user: 'User',
     };
     const roleDisplayName = roleLabels[targetRole] || targetRole;
@@ -295,7 +296,7 @@ export async function PATCH(req: NextRequest) {
 
     const { userId, role } = await req.json();
 
-    if (!userId || !['user', 'admin', 'manager', 'moderator'].includes(role)) {
+    if (!userId || !['user', 'admin', 'manager', 'moderator', 'warehouse_manager'].includes(role)) {
       return NextResponse.json({ message: 'Invalid data' }, { status: 400 });
     }
 

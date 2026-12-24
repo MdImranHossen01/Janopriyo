@@ -66,6 +66,8 @@ export interface IOrder extends Document {
     trackingUrl?: string;
     courierStatus?: string;
   };
+  warehouseId?: string;
+  warehouseName?: string;
   isSalesCounted?: boolean;
   isStockRestored?: boolean;
   manualPaymentDetails?: {
@@ -169,6 +171,8 @@ const OrderSchema: Schema<IOrder> = new Schema(
       trackingUrl: { type: String },
       courierStatus: { type: String },
     },
+    warehouseId: { type: String, index: true },
+    warehouseName: { type: String },
     isSalesCounted: { type: Boolean, default: false },
     isStockRestored: { type: Boolean, default: false },
     manualPaymentDetails: {

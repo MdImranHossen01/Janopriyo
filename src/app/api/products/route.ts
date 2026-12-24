@@ -60,6 +60,17 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    const warehouseId = searchParams.get('warehouseId') || '';
+    const warehouseCondition =
+      warehouseId && warehouseId !== 'all'
+        ? warehouseId === 'unassigned'
+          ? { $or: [{ courierAccountId: '' }, { courierAccountId: { $exists: false } }, { courierAccountId: null }] }
+          : { courierAccountId: warehouseId }
+        : null;
+    if (warehouseCondition) {
+      andConditions.push(warehouseCondition);
+    }
+
     const tab = searchParams.get('tab') || 'all';
     const session = await auth();
     const isAdmin = session?.user && ['admin', 'super_admin', 'manager', 'moderator'].includes((session.user as any).role);
@@ -154,6 +165,9 @@ export async function GET(req: NextRequest) {
             conds.push({ uploadedBy });
           }
         }
+        if (warehouseCondition) {
+          conds.push(warehouseCondition);
+        }
         if (extraCondition) {
           conds.push(extraCondition);
         }
@@ -220,7 +234,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Invalid JSON request body' }, { status: 400 });
     }
 
-    const { name, slug, description, sku, barcode, categories, brand, tags, images, attributes, variants, batches, isFeatured, isNewArrival, isFlashSale, isFreeDelivery, isPublished, isShared, discountRate, metaTitle, metaDescription, videoUrl } = body;
+    const { name, slug, description, sku, barcode, categories, brand, tags, images, attributes, variants, batches, isFeatured, isNewArrival, isFlashSale, isFreeDelivery, isPublished, isShared, discountRate, metaTitle, metaDescription, videoUrl, courierAccountId } = body;
     const { price, salePrice, purchasePrice, resellerPrice, stock, weight } = body;
 
     // Numeric validation and coercion
@@ -357,6 +371,7 @@ export async function POST(req: NextRequest) {
           metaTitle: metaTitle ? String(metaTitle).slice(0, 70) : undefined,
           metaDescription: metaDescription ? String(metaDescription).slice(0, 160) : undefined,
           videoUrl: videoUrl ? String(videoUrl).trim() : undefined,
+          courierAccountId: courierAccountId ? String(courierAccountId).trim() : '',
         });
 
         revalidateTag('products', 'max');

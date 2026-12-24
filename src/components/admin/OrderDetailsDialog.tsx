@@ -14,7 +14,7 @@ import { Separator } from '@/components/ui/separator';
 import { Loader2, Mail, Phone, MapPin, CreditCard, Calendar, Truck, ExternalLink, FileText, Printer, Trash2, PlusCircle, Edit, X, MessageSquare, Lock, Tag, Store, Package, Copy } from 'lucide-react';
 import { format, isValid } from 'date-fns';
 import { toast } from 'sonner';
-import { getSteadfastAccounts } from '@/lib/steadfastAccounts';
+import { getSteadfastAccounts, getWarehouses } from '@/lib/steadfastAccounts';
 import { generateInvoicePDF } from '@/lib/invoice-generator';
 import { printStickerInvoice } from '@/lib/sticker-generator';
 import Swal from 'sweetalert2';
@@ -28,6 +28,7 @@ interface OrderDetailsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onUpdate: () => void;
+  initialSettings?: any;
 }
 
 let cachedAdminDialogSettings: any = null;
@@ -39,9 +40,10 @@ export default function OrderDetailsDialog({
   open,
   onOpenChange,
   onUpdate,
+  initialSettings,
 }: OrderDetailsDialogProps) {
   const [order, setOrder] = useState<any>(null);
-  const [settings, setSettings] = useState<any>(null);
+  const [settings, setSettings] = useState<any>(initialSettings || null);
   const [loading, setLoading] = useState(false);
   const [bookingLoading, setBookingLoading] = useState(false);
   
@@ -104,21 +106,30 @@ export default function OrderDetailsDialog({
   const [selectedSteadfastAccountId, setSelectedSteadfastAccountId] = useState<string>('');
 
   const steadfastAccounts = getSteadfastAccounts(settings?.courierConfig);
+  const warehouses = getWarehouses(settings?.courierConfig);
   const isSteadfastConfigured = steadfastAccounts.length > 0;
   const isPathaoConfigured = Boolean(settings?.courierConfig?.pathao?.clientId && settings?.courierConfig?.pathao?.clientSecret);
   const isRedxConfigured = Boolean(settings?.courierConfig?.redx?.apiKey);
   const hasAnyCourier = isSteadfastConfigured || isPathaoConfigured || isRedxConfigured;
 
-  // Auto-select default Steadfast warehouse/merchant account
+  // Auto-select order's assigned warehouse or default warehouse
   useEffect(() => {
-    if (steadfastAccounts.length > 0) {
-      const stillValid = steadfastAccounts.some((a) => a.id === selectedSteadfastAccountId);
+    const activeList = selectedCourier === 'steadfast' ? steadfastAccounts : warehouses;
+    if (activeList.length > 0) {
+      const preferredId =
+        order?.warehouseId ||
+        order?.items?.find((it: any) => it?.product?.courierAccountId)?.product?.courierAccountId;
+      if (preferredId && activeList.some((a) => a.id === preferredId)) {
+        setSelectedSteadfastAccountId(preferredId);
+        return;
+      }
+      const stillValid = activeList.some((a) => a.id === selectedSteadfastAccountId);
       if (!stillValid) {
-        const def = steadfastAccounts.find((a) => a.isDefault) || steadfastAccounts[0];
+        const def = activeList.find((a) => a.isDefault) || activeList[0];
         setSelectedSteadfastAccountId(def.id);
       }
     }
-  }, [settings]);
+  }, [settings, order, selectedCourier]);
 
   // Auto-select first configured courier
   useEffect(() => {
@@ -140,10 +151,14 @@ export default function OrderDetailsDialog({
       setLoading(true);
       try {
         const now = Date.now();
-        const hasFreshSettings = cachedAdminDialogSettings && now - cachedAdminDialogSettingsAt < ADMIN_SETTINGS_CACHE_TTL_MS;
+        const resolvedCachedSettings =
+          initialSettings ||
+          (cachedAdminDialogSettings && now - cachedAdminDialogSettingsAt < ADMIN_SETTINGS_CACHE_TTL_MS
+            ? cachedAdminDialogSettings
+            : null);
         const [orderRes, settingsRes] = await Promise.all([
             fetch(`/api/orders/${orderId}`, { signal: controller.signal }),
-            hasFreshSettings ? Promise.resolve(null) : fetch(`/api/settings`, { signal: controller.signal })
+            resolvedCachedSettings ? Promise.resolve(null) : fetch(`/api/settings`, { signal: controller.signal })
         ]);
 
         if (!orderRes.ok) {
@@ -159,11 +174,11 @@ export default function OrderDetailsDialog({
         }
 
         const orderData = await orderRes.json();
-        const settingsData = hasFreshSettings
-          ? cachedAdminDialogSettings
+        const settingsData = resolvedCachedSettings
+          ? resolvedCachedSettings
           : await settingsRes!.json();
 
-        if (!hasFreshSettings && settingsData) {
+        if (settingsData) {
           cachedAdminDialogSettings = settingsData;
           cachedAdminDialogSettingsAt = Date.now();
         }
@@ -1166,29 +1181,55 @@ export default function OrderDetailsDialog({
                         </button>
                       </div>
 
-                      {/* Steadfast Warehouse / Merchant Account Selector */}
-                      {selectedCourier === 'steadfast' && steadfastAccounts.length > 1 && (
-                        <div className="space-y-1.5 p-3 rounded-lg border border-border bg-muted/20">
-                          <label
-                            htmlFor="steadfast-account-select"
-                            className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
-                          >
-                            Warehouse / Steadfast Merchant Account
-                          </label>
-                          <select
-                            id="steadfast-account-select"
-                            value={selectedSteadfastAccountId}
-                            onChange={(e) => setSelectedSteadfastAccountId(e.target.value)}
-                            className="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground outline-none focus:border-primary"
-                          >
-                            {steadfastAccounts.map((acc) => (
-                              <option key={acc.id} value={acc.id}>
-                                {acc.name}{acc.isDefault ? ' (Default)' : ''}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
+                      {/* Warehouse Selector for Steadfast, Pathao & RedX */}
+                      {(() => {
+                        const activeList = selectedCourier === 'steadfast' ? steadfastAccounts : warehouses;
+                        if (activeList.length <= 1) return null;
+                        const activeWarehouse = activeList.find((a) => a.id === selectedSteadfastAccountId) || activeList[0];
+                        return (
+                          <div className="space-y-1.5 p-3 rounded-lg border border-border bg-muted/20">
+                            <label
+                              htmlFor="courier-warehouse-select"
+                              className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
+                            >
+                              {selectedCourier === 'steadfast'
+                                ? 'Warehouse / Steadfast Merchant Account'
+                                : selectedCourier === 'pathao'
+                                ? 'Warehouse / Pathao Pickup Store'
+                                : 'Warehouse / RedX Pickup Store'}
+                            </label>
+                            <select
+                              id="courier-warehouse-select"
+                              value={selectedSteadfastAccountId}
+                              onChange={(e) => setSelectedSteadfastAccountId(e.target.value)}
+                              className="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground outline-none focus:border-primary"
+                            >
+                              {activeList.map((acc) => (
+                                <option key={acc.id} value={acc.id}>
+                                  {acc.name}
+                                  {acc.isDefault ? ' (Default)' : ''}
+                                  {selectedCourier === 'pathao' && acc.pathaoStoreId ? ` — Store #${acc.pathaoStoreId}` : ''}
+                                  {selectedCourier === 'redx' && acc.redxPickupStoreId ? ` — Store #${acc.redxPickupStoreId}` : ''}
+                                </option>
+                              ))}
+                            </select>
+                            {selectedCourier === 'pathao' && (
+                              <p className="text-[10px] text-muted-foreground">
+                                {activeWarehouse?.pathaoStoreId
+                                  ? `Pathao Store ID: ${activeWarehouse.pathaoStoreId}`
+                                  : 'No specific Pathao Store ID set — will use default Pathao Store.'}
+                              </p>
+                            )}
+                            {selectedCourier === 'redx' && (
+                              <p className="text-[10px] text-muted-foreground">
+                                {activeWarehouse?.redxPickupStoreId
+                                  ? `RedX Pickup Store ID: ${activeWarehouse.redxPickupStoreId}`
+                                  : 'No specific RedX Pickup Store ID set — will use default RedX Store.'}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       <button
                         disabled={
@@ -1199,11 +1240,12 @@ export default function OrderDetailsDialog({
                         }
                         onClick={async () => {
                           const courierNameUpper = selectedCourier.toUpperCase();
-                          const chosenSteadfastAcc = steadfastAccounts.find((a) => a.id === selectedSteadfastAccountId) || steadfastAccounts[0];
+                          const activeList = selectedCourier === 'steadfast' ? steadfastAccounts : warehouses;
+                          const chosenWarehouse = activeList.find((a) => a.id === selectedSteadfastAccountId) || activeList[0];
 
                           const result = await Swal.fire({
                             title: `Hand over to ${courierNameUpper}?`,
-                            text: `Are you sure you want to book Order #${order.shortId || String(order._id).slice(-8).toUpperCase()} with ${courierNameUpper}${selectedCourier === 'steadfast' && chosenSteadfastAcc?.name ? ` (${chosenSteadfastAcc.name})` : ''}?`,
+                            text: `Are you sure you want to book Order #${order.shortId || String(order._id).slice(-8).toUpperCase()} with ${courierNameUpper}${chosenWarehouse?.name ? ` (${chosenWarehouse.name})` : ''}?`,
                             icon: 'question',
                             showCancelButton: true,
                             confirmButtonColor: '#2563eb',
@@ -1215,11 +1257,13 @@ export default function OrderDetailsDialog({
                           setBookingLoading(true);
                           try {
                             let endpoint = '';
-                            let payload: any = { orderIds: [order._id] };
+                            let payload: any = {
+                              orderIds: [order._id],
+                              ...(chosenWarehouse?.id ? { courierAccountId: chosenWarehouse.id } : {}),
+                            };
 
                             if (selectedCourier === 'steadfast') {
                               endpoint = '/api/admin/courier/steadfast';
-                              payload.courierAccountId = chosenSteadfastAcc?.id;
                             } else if (selectedCourier === 'pathao') {
                               endpoint = '/api/admin/courier/pathao';
                             } else {

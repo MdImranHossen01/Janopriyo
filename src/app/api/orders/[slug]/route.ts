@@ -11,6 +11,7 @@ import Coupon from '@/models/Coupon';
 import Reseller from '@/models/Reseller';
 import ResellerOrder from '@/models/ResellerOrder';
 import { auth } from '@/auth';
+import { getWarehousesForManager } from '@/lib/steadfastAccounts';
 // GET single order details
 export async function GET(
   req: NextRequest,
@@ -28,7 +29,7 @@ export async function GET(
       .populate('user', 'name email image')
       .populate({
         path: 'items.product',
-        select: 'name price images slug uploadedBy',
+        select: 'name price images slug uploadedBy courierAccountId',
         populate: {
           path: 'uploadedBy',
           select: 'storeName subdomain customDomain pickupAddress contact',
@@ -179,13 +180,25 @@ export async function GET(
       } catch (e) {}
     }
 
-    // Authorization: Must be an admin OR the owner of the order OR it is a guest order
-    const isAdmin = session?.user && ['admin', 'super_admin', 'manager', 'moderator'].includes((session.user as any)?.role);
+    // Authorization: Must be an admin OR warehouse_manager (for own warehouse) OR the owner of the order OR it is a guest order
+    const currentRole = (session?.user as any)?.role;
+    const isWarehouseManager = currentRole === 'warehouse_manager';
+    const isAdmin = session?.user && ['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(currentRole);
     const isOwner = session?.user && order.user?._id?.toString() === (session.user as any).id;
     const isGuestOrder = !order.user;
 
     if (!isAdmin && !isOwner && !isGuestOrder) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
+    }
+
+    if (isWarehouseManager) {
+      const gs = await GlobalSettings.findOne().select('courierConfig').lean();
+      const myWarehouses = getWarehousesForManager(gs?.courierConfig, (session!.user as any).id);
+      const myIds = new Set(myWarehouses.map((w) => w.id));
+      const orderWhId = order.warehouseId || order.shippingDetails?.courierAccountId;
+      if (!orderWhId || !myIds.has(orderWhId)) {
+        return NextResponse.json({ message: 'Forbidden: Order belongs to another warehouse' }, { status: 403 });
+      }
     }
 
     // Tenant Isolation: Non-admins can only view orders corresponding to the current shop context
@@ -281,8 +294,24 @@ export async function PATCH(
   try {
     const { slug } = await params;
     const session = await auth();
-    if (!session || !session.user || !(['admin', 'super_admin', 'manager', 'moderator'].includes((session.user as any)?.role))) {
+    const patchRole = (session?.user as any)?.role;
+    if (!session || !session.user || !(['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(patchRole))) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
+    }
+
+    if (patchRole === 'warehouse_manager') {
+      await connectToDatabase();
+      const targetOrder = await Order.findById(slug).select('warehouseId shippingDetails.courierAccountId').lean();
+      if (!targetOrder) {
+        return NextResponse.json({ message: 'Order not found' }, { status: 404 });
+      }
+      const gs = await GlobalSettings.findOne().select('courierConfig').lean();
+      const myWarehouses = getWarehousesForManager(gs?.courierConfig, (session.user as any).id);
+      const myIds = new Set(myWarehouses.map((w) => w.id));
+      const orderWhId = (targetOrder as any).warehouseId || (targetOrder as any).shippingDetails?.courierAccountId;
+      if (!orderWhId || !myIds.has(orderWhId)) {
+        return NextResponse.json({ message: 'Forbidden: Order belongs to another warehouse' }, { status: 403 });
+      }
     }
 
     let body;
@@ -693,8 +722,24 @@ export async function DELETE(
   try {
     const { slug } = await params;
     const session = await auth();
-    if (!session || !session.user || !(['admin', 'super_admin', 'manager', 'moderator'].includes((session.user as any)?.role))) {
+    const patchRole = (session?.user as any)?.role;
+    if (!session || !session.user || !(['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(patchRole))) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
+    }
+
+    if (patchRole === 'warehouse_manager') {
+      await connectToDatabase();
+      const targetOrder = await Order.findById(slug).select('warehouseId shippingDetails.courierAccountId').lean();
+      if (!targetOrder) {
+        return NextResponse.json({ message: 'Order not found' }, { status: 404 });
+      }
+      const gs = await GlobalSettings.findOne().select('courierConfig').lean();
+      const myWarehouses = getWarehousesForManager(gs?.courierConfig, (session.user as any).id);
+      const myIds = new Set(myWarehouses.map((w) => w.id));
+      const orderWhId = (targetOrder as any).warehouseId || (targetOrder as any).shippingDetails?.courierAccountId;
+      if (!orderWhId || !myIds.has(orderWhId)) {
+        return NextResponse.json({ message: 'Forbidden: Order belongs to another warehouse' }, { status: 403 });
+      }
     }
 
     if (!mongoose.Types.ObjectId.isValid(slug)) {
