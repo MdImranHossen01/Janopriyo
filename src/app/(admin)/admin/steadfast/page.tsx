@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -52,6 +53,8 @@ interface AccountItem {
 }
 
 export default function SteadfastHubPage() {
+  const { data: session } = useSession();
+  const isWarehouseManager = (session?.user as any)?.role === 'warehouse_manager';
   const [loadingOverview, setLoadingOverview] = useState(true);
   const [accounts, setAccounts] = useState<AccountItem[]>([]);
   const [balances, setBalances] = useState<BalanceItem[]>([]);
@@ -276,12 +279,14 @@ export default function SteadfastHubPage() {
             <RefreshCw className={`h-3.5 w-3.5 ${loadingOverview ? 'animate-spin' : ''}`} />
             Refresh Balances
           </Button>
-          <Link href="/admin/marketing">
-            <Button variant="outline" size="sm" className="h-9 text-xs font-semibold gap-1.5">
-              <Settings className="h-3.5 w-3.5" />
-              API Settings
-            </Button>
-          </Link>
+          {!isWarehouseManager && (
+            <Link href="/admin/marketing">
+              <Button variant="outline" size="sm" className="h-9 text-xs font-semibold gap-1.5">
+                <Settings className="h-3.5 w-3.5" />
+                API Settings
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -378,16 +383,18 @@ export default function SteadfastHubPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                  <TabsList className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex">
+                  <TabsList className={`w-full sm:w-auto grid ${isWarehouseManager ? 'grid-cols-2' : 'grid-cols-3'} sm:inline-flex`}>
                     <TabsTrigger value="returns" className="text-xs gap-1.5">
                       <RotateCcw className="h-3.5 w-3.5" /> Return Requests
                     </TabsTrigger>
                     <TabsTrigger value="payments" className="text-xs gap-1.5">
                       <Receipt className="h-3.5 w-3.5" /> Payments
                     </TabsTrigger>
-                    <TabsTrigger value="webhook" className="text-xs gap-1.5">
-                      <Webhook className="h-3.5 w-3.5" /> Webhook Sync
-                    </TabsTrigger>
+                    {!isWarehouseManager && (
+                      <TabsTrigger value="webhook" className="text-xs gap-1.5">
+                        <Webhook className="h-3.5 w-3.5" /> Webhook Sync
+                      </TabsTrigger>
+                    )}
                   </TabsList>
 
                   {accounts.length > 1 && activeTab !== 'webhook' && (

@@ -20,14 +20,23 @@ export async function GET(req: NextRequest) {
   try {
     const session = await auth();
     const role = (session?.user as any)?.role;
-    if (!session?.user || !['admin', 'super_admin', 'manager', 'moderator'].includes(role)) {
+    if (
+      !session?.user ||
+      !['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(role)
+    ) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
     await connectToDatabase();
     const settingsDoc = await GlobalSettings.findOne().sort({ updatedAt: -1 });
     const courierConfig = settingsDoc?.courierConfig;
-    const accounts = getSteadfastAccounts(courierConfig);
+    const isWarehouseManager = role === 'warehouse_manager';
+    const allSteadfastAccounts = getSteadfastAccounts(courierConfig);
+    const accounts = isWarehouseManager
+      ? getWarehousesForManager(courierConfig, session.user.id).filter(
+          (w) => Boolean(w.apiKey && w.secretKey)
+        )
+      : allSteadfastAccounts;
 
     const searchParams = req.nextUrl.searchParams;
     const type = searchParams.get('type') || 'overview';
@@ -85,9 +94,19 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const targetAccount = resolveSteadfastAccount(courierConfig, accountId);
+    const targetAccount = isWarehouseManager
+      ? (accountId ? accounts.find((a) => a.id === accountId) : accounts[0]) || null
+      : resolveSteadfastAccount(courierConfig, accountId);
+
     if (!targetAccount) {
-      return NextResponse.json({ message: 'Selected Steadfast account not found.' }, { status: 404 });
+      return NextResponse.json(
+        {
+          message: isWarehouseManager
+            ? 'Forbidden: You can only view your assigned Steadfast warehouse.'
+            : 'Selected Steadfast account not found.',
+        },
+        { status: isWarehouseManager ? 403 : 404 }
+      );
     }
 
     if (type === 'payments') {

@@ -255,8 +255,12 @@ const authProxy = auth(async (req) => {
     }
 
     if (role === "warehouse_manager") {
-      const isOrdersPath = nextUrl.pathname === "/admin/orders" || nextUrl.pathname.startsWith("/admin/orders/");
-      if (!isOrdersPath) {
+      const isAllowedForWarehouseManager =
+        nextUrl.pathname === "/admin/orders" ||
+        nextUrl.pathname.startsWith("/admin/orders/") ||
+        nextUrl.pathname === "/admin/steadfast" ||
+        nextUrl.pathname.startsWith("/admin/steadfast/");
+      if (!isAllowedForWarehouseManager) {
         return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/orders"));
       }
     }

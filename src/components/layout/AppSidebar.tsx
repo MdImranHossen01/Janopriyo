@@ -545,7 +545,7 @@ function NavMain({
   const isWarehouseManager = role === 'warehouse_manager';
   const isLimitedStaff = role === 'manager' || role === 'moderator';
   const allowedPrefixes = isWarehouseManager
-    ? ["/admin/orders"]
+    ? ["/admin/orders", "/admin/steadfast"]
     : [
         "/admin/dashboard",
         "/admin/products",
