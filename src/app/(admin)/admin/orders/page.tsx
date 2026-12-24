@@ -41,6 +41,7 @@ import {
   Search,
   RefreshCw,
   Warehouse,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 const WhatsAppIcon = (props: React.SVGProps<SVGSVGElement>) => (
@@ -125,6 +126,7 @@ function OrdersContent() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [isManualOrderOpen, setIsManualOrderOpen] = useState(false);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
  
   // Selection state
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -887,37 +889,81 @@ function OrdersContent() {
 
   return (
     <div className="flex-1 space-y-4 w-full min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Order Management</h2>
-          <p className="text-muted-foreground text-xs md:text-sm hidden sm:block">Review, fulfillment and track shop orders.</p>
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="flex items-center justify-between w-full sm:w-auto gap-2">
+          <div className="min-w-0">
+            <h2 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight">Order Management</h2>
+            <p className="text-muted-foreground text-xs md:text-sm hidden sm:block">Review, fulfillment and track shop orders.</p>
+          </div>
+          {/* Mobile-only Export Button */}
+          <Button
+            onClick={exportToCSV}
+            variant="outline"
+            className="md:hidden font-bold text-xs h-9 px-3 shrink-0"
+          >
+            <Download className="mr-1 h-3.5 w-3.5" /> Export
+          </Button>
         </div>
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+          {/* Mobile Filter Toggle Button */}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowMobileFilters((prev) => !prev)}
+            className={`h-9 px-3 md:hidden flex-1 font-semibold text-xs transition-colors ${
+              showMobileFilters ? 'bg-primary/10 text-primary border-primary/30' : ''
+            }`}
+          >
+            <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
+            Filters
+            {(statusFilter !== 'All' ||
+              resellerFilter !== 'all' ||
+              warehouseFilter !== 'all' ||
+              commissionFilter !== 'All' ||
+              filterLastContacted !== 'all' ||
+              dateFilter.from ||
+              dateFilter.to ||
+              searchTerm) && (
+              <span className="ml-1.5 flex h-2 w-2 rounded-full bg-primary animate-pulse" />
+            )}
+          </Button>
+
           <Button
             type="button"
             variant="outline"
             disabled={isSyncingCouriers}
             onClick={handleSyncCouriers}
-            className="font-semibold shrink-0 border-primary/30 hover:bg-primary/10 text-primary h-9 px-2.5 text-xs sm:h-10 sm:px-4 sm:text-sm"
-            title="Check Steadfast & Pathao for delivery status updates"
+            className="font-semibold shrink-0 border-primary/30 hover:bg-primary/10 text-primary h-9 px-3 text-xs sm:h-10 sm:px-4 sm:text-sm"
+            title="Check Steadfast, Pathao & RedX for delivery status updates"
           >
-            <RefreshCw className={`mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4 ${isSyncingCouriers ? 'animate-spin' : ''}`} />
-            {isSyncingCouriers ? 'Syncing...' : 'Sync Couriers'}
+            <RefreshCw className={`sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4 ${isSyncingCouriers ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">{isSyncingCouriers ? 'Syncing...' : 'Sync Couriers'}</span>
           </Button>
           <Button
             onClick={() => setIsManualOrderOpen(true)}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold shrink-0 h-9 px-2.5 text-xs sm:h-10 sm:px-4 sm:text-sm"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold shrink-0 h-9 px-3 text-xs sm:h-10 sm:px-4 sm:text-sm flex-[2] md:flex-none"
           >
             <Plus className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" /> Manual Order
           </Button>
-          <Button onClick={exportToCSV} variant="outline" className="font-bold shrink-0 h-9 px-2.5 text-xs sm:h-10 sm:px-4 sm:text-sm">
+          {/* Desktop-only Export Button */}
+          <Button onClick={exportToCSV} variant="outline" className="hidden md:flex font-bold shrink-0 h-9 px-2.5 text-xs sm:h-10 sm:px-4 sm:text-sm">
             <Download className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" /> Export
           </Button>
         </div>
       </div>
 
-      {/* Search and Date Range Row */}
-      <div className="flex flex-wrap items-center gap-2 w-full">
+      {/* Search and Date Range Row (Smooth collapsible drawer on mobile, always visible on desktop) */}
+      <div
+        className={`grid transition-all duration-300 ease-in-out md:block ${
+          showMobileFilters
+            ? 'grid-rows-[1fr] opacity-100'
+            : 'grid-rows-[0fr] opacity-0 pointer-events-none md:pointer-events-auto md:grid-rows-[1fr] md:opacity-100'
+        }`}
+      >
+        <div className="overflow-hidden md:overflow-visible">
+          <div className="flex flex-wrap items-center gap-2 w-full pb-1 md:pb-0">
         <div className="relative w-full sm:w-64 lg:w-72 shrink-0">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
@@ -1164,14 +1210,16 @@ function OrdersContent() {
           />
         </div>
 
-        {(statusFilter !== 'All' || resellerFilter !== 'all' || commissionFilter !== 'All' || dateFilter.from || dateFilter.to || searchTerm) && (
+        {(statusFilter !== 'All' || resellerFilter !== 'all' || warehouseFilter !== 'all' || commissionFilter !== 'All' || filterLastContacted !== 'all' || dateFilter.from || dateFilter.to || searchTerm) && (
           <Button
             variant="ghost"
             size="sm"
             onClick={() => {
               setStatusFilter('All');
               setResellerFilter('all');
+              setWarehouseFilter('all');
               setCommissionFilter('All');
+              setFilterLastContacted('all');
               setDateFilter({ from: '', to: '' });
               setSearchTerm('');
               setCurrentPage(1);
@@ -1181,6 +1229,8 @@ function OrdersContent() {
             Clear All
           </Button>
         )}
+          </div>
+        </div>
       </div>
 
       {/* Status Tabs Row (Desktop only - Full Width Grid) */}
