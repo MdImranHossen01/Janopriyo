@@ -120,6 +120,10 @@ const data = {
           url: "/admin/orders",
         },
         {
+          title: "Steadfast Hub",
+          url: "/admin/steadfast",
+        },
+        {
           title: "Abandoned Carts",
           url: "/admin/abandoned-carts",
         },
@@ -551,6 +555,7 @@ function NavMain({
         "/admin/upcoming-expiry",
         "/admin/low-stock",
         "/admin/orders",
+        "/admin/steadfast",
         "/admin/offers",
         "/admin/coupons",
         "/admin/chalans",

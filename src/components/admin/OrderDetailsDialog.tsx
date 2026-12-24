@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { Loader2, Mail, Phone, MapPin, CreditCard, Calendar, Truck, ExternalLink, FileText, Printer, Trash2, PlusCircle, Edit, X, MessageSquare, Lock, Tag, Store, Package, Copy } from 'lucide-react';
+import { Loader2, Mail, Phone, MapPin, CreditCard, Calendar, Truck, ExternalLink, FileText, Printer, Trash2, PlusCircle, Edit, X, MessageSquare, Lock, Tag, Store, Package, Copy, RotateCcw } from 'lucide-react';
 import { format, isValid } from 'date-fns';
 import { toast } from 'sonner';
 import { getSteadfastAccounts, getWarehouses } from '@/lib/steadfastAccounts';
@@ -1113,6 +1113,59 @@ export default function OrderDetailsDialog({
                           </button>
                         </div>
                       </div>
+                      {String(order.shippingDetails.courierName || '').toLowerCase().includes('steadfast') &&
+                        order.status !== 'Delivered' &&
+                        order.status !== 'Cancelled' && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={bookingLoading}
+                            onClick={async () => {
+                              const promptRes = await Swal.fire({
+                                title: 'Request Steadfast Return?',
+                                text: `Submit a return request for Consignment #${order.shippingDetails.consignmentId}`,
+                                input: 'text',
+                                inputPlaceholder: 'Optional reason (e.g. Customer cancelled)...',
+                                icon: 'warning',
+                                showCancelButton: true,
+                                confirmButtonText: 'Submit Return',
+                                cancelButtonText: 'Cancel',
+                              });
+                              if (!promptRes.isConfirmed) return;
+                              setBookingLoading(true);
+                              try {
+                                const res = await fetch('/api/admin/courier/steadfast/hub', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    action: 'create_return',
+                                    orderId: order._id,
+                                    accountId: order.shippingDetails.courierAccountId || order.warehouseId || undefined,
+                                    consignment_id: order.shippingDetails.consignmentId,
+                                    reason: promptRes.value || undefined,
+                                  }),
+                                });
+                                const data = await res.json();
+                                if (res.ok && data.success) {
+                                  toast.success(data.message || 'Return request submitted to Steadfast!');
+                                  onUpdate();
+                                  const updateRes = await fetch(`/api/orders/${orderId}`);
+                                  if (updateRes.ok) setOrder(await updateRes.json());
+                                } else {
+                                  toast.error(data.message || 'Return request failed');
+                                }
+                              } catch {
+                                toast.error('Network error submitting return request');
+                              } finally {
+                                setBookingLoading(false);
+                              }
+                            }}
+                            className="h-7 px-2.5 text-[11px] font-semibold gap-1 shrink-0"
+                          >
+                            <RotateCcw className="h-3 w-3" /> Request Return
+                          </Button>
+                        )}
                     </div>
                   )}
                 </div>

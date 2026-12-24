@@ -63,6 +63,7 @@ export interface IGlobalSettings extends Document {
       apiKey?: string;
       isSandbox?: boolean;
     };
+    steadfastWebhookToken?: string;
     bdCourier?: {
       apiKey?: string;
     };
@@ -286,6 +287,7 @@ const GlobalSettingsSchema: Schema<IGlobalSettings> = new Schema(
           delete ret.courierConfig.steadfastAccounts;
           delete ret.courierConfig.pathao;
           delete ret.courierConfig.redx;
+          delete ret.courierConfig.steadfastWebhookToken;
         }
         // Security: Remove sensitive Payment credentials
         if (ret.paymentConfig) {
