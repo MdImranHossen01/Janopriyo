@@ -162,16 +162,6 @@ export default function SteadfastHubPage() {
       }
       if (data.configuredProviders) {
         setConfiguredProviders(data.configuredProviders);
-        // Auto-select first configured courier if current selection is not configured
-        if (!data.configuredProviders[prov]) {
-          const firstConfigured = (['steadfast', 'pathao', 'redx'] as const).find(
-            (p) => data.configuredProviders[p]
-          );
-          if (firstConfigured && firstConfigured !== prov) {
-            setSelectedProvider(firstConfigured);
-            return;
-          }
-        }
       }
       const accs: AccountItem[] = Array.isArray(data.accounts) ? data.accounts : [];
       setAccounts(accs);
@@ -557,35 +547,27 @@ export default function SteadfastHubPage() {
         </div>
       </div>
 
-      {/* Courier Provider Switcher (only show configured couriers; hide bar if 0 or 1 configured) */}
-      {(() => {
-        const visibleProviders = (['steadfast', 'pathao', 'redx'] as const).filter(
-          (p) => configuredProviders[p]
-        );
-        if (visibleProviders.length <= 1) return null;
-        return (
-          <div className={`grid gap-2 p-1 bg-muted/40 rounded-xl border border-border max-w-md ${visibleProviders.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
-            {visibleProviders.map((prov) => {
-              const label = prov === 'steadfast' ? 'Steadfast' : prov === 'pathao' ? 'Pathao' : 'RedX';
-              const isActive = selectedProvider === prov;
-              return (
-                <button
-                  key={prov}
-                  type="button"
-                  onClick={() => setSelectedProvider(prov)}
-                  className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                    isActive
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
-                  }`}
-                >
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        );
-      })()}
+      {/* Static Courier Provider Switcher (Steadfast | Pathao | RedX) */}
+      <div className="grid grid-cols-3 gap-2 p-1 bg-muted/40 rounded-xl border border-border max-w-md">
+        {(['steadfast', 'pathao', 'redx'] as const).map((prov) => {
+          const label = prov === 'steadfast' ? 'Steadfast' : prov === 'pathao' ? 'Pathao' : 'RedX';
+          const isActive = selectedProvider === prov;
+          return (
+            <button
+              key={prov}
+              type="button"
+              onClick={() => setSelectedProvider(prov)}
+              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                isActive
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+              }`}
+            >
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {/* Live Balances Grid (Steadfast) */}
       {loadingOverview ? (
