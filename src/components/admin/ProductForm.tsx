@@ -367,18 +367,6 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
   const hasVariants = variantFields.length > 0;
   const [warehouses, setWarehouses] = useState<SteadfastAccount[]>([]);
 
-  useEffect(() => {
-    if (isReseller) return;
-    fetch('/api/settings')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.courierConfig) {
-          setWarehouses(getWarehouses(data.courierConfig));
-        }
-      })
-      .catch(() => {});
-  }, [isReseller]);
-
   const handleAddColorVariant = () => {
     // Immediately clean main gallery images and main pricing section when a variant is added
     form.setValue('images', []);
@@ -606,6 +594,9 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
           const settingsData = await settingsRes.json();
           if (settingsData?.platformCommissionRate !== undefined) {
             setPlatformCommissionRate(Number(settingsData.platformCommissionRate));
+          }
+          if (!isReseller && settingsData?.courierConfig) {
+            setWarehouses(getWarehouses(settingsData.courierConfig));
           }
         }
         if (isReseller && resellerSettingsRes && resellerSettingsRes.ok) {
