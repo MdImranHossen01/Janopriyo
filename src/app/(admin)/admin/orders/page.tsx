@@ -136,7 +136,7 @@ function OrdersContent() {
   const warehouses = getWarehouses(settings?.courierConfig);
   const isSteadfastConfigured = steadfastAccounts.length > 0;
   const isPathaoConfigured = Boolean(settings?.courierConfig?.pathao?.apiToken || (settings?.courierConfig?.pathao?.clientId && settings?.courierConfig?.pathao?.clientSecret));
-  const isRedxConfigured = Boolean(settings?.courierConfig?.redx?.apiKey);
+  const isRedxConfigured = Boolean(settings?.courierConfig?.redx?.apiKey || warehouses.some((w) => w.redxApiKey));
   const [isSyncingCouriers, setIsSyncingCouriers] = useState(false);
  
   // Debounce search term (skip initial mount / no-op to prevent extra API call & resetting ?page=N)

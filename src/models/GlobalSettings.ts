@@ -50,6 +50,7 @@ export interface IGlobalSettings extends Document {
       managerName?: string;
       pathaoStoreId?: string;
       redxPickupStoreId?: string;
+      redxApiKey?: string;
     }[];
     pathao?: {
       apiToken?: string;

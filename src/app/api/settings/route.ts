@@ -150,6 +150,7 @@ export async function GET() {
             managerName: a.managerName,
             pathaoStoreId: a.pathaoStoreId || '',
             redxPickupStoreId: a.redxPickupStoreId || '',
+            redxApiKey: a.redxApiKey ? 'configured' : '',
           })),
           pathao: (rawSettings?.courierConfig?.pathao?.apiToken || (rawSettings?.courierConfig?.pathao?.clientId && rawSettings?.courierConfig?.pathao?.clientSecret))
             ? {
@@ -159,7 +160,9 @@ export async function GET() {
                 storeId: rawSettings?.courierConfig?.pathao?.storeId || '',
               }
             : null,
-          redx: rawSettings?.courierConfig?.redx?.apiKey ? { apiKey: 'configured' } : null,
+          redx: (rawSettings?.courierConfig?.redx?.apiKey || visibleAccounts.some((a) => Boolean(a.redxApiKey)))
+            ? { apiKey: 'configured' }
+            : null,
         };
       }
       return NextResponse.json(publicData);
@@ -258,7 +261,8 @@ export async function POST(req: NextRequest) {
               a.apiKey?.trim() ||
               a.secretKey?.trim() ||
               a.pathaoStoreId?.trim() ||
-              a.redxPickupStoreId?.trim())
+              a.redxPickupStoreId?.trim() ||
+              a.redxApiKey?.trim())
         )
         .map((a: any, idx: number) => ({
           id: String(a.id || `sf-${Date.now()}-${idx + 1}`).trim(),
@@ -270,6 +274,7 @@ export async function POST(req: NextRequest) {
           managerName: a.managerName ? String(a.managerName).trim() : '',
           pathaoStoreId: a.pathaoStoreId ? String(a.pathaoStoreId).trim() : '',
           redxPickupStoreId: a.redxPickupStoreId ? String(a.redxPickupStoreId).trim() : '',
+          redxApiKey: a.redxApiKey ? String(a.redxApiKey).trim() : '',
         }));
       if (cleanedAccounts.length > 0 && !cleanedAccounts.some((a: any) => a.isDefault)) {
         cleanedAccounts[0].isDefault = true;

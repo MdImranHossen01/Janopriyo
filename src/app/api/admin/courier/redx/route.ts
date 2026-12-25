@@ -5,7 +5,7 @@ import Order from '@/models/Order';
 import '@/models/Product';
 import GlobalSettings from '@/models/GlobalSettings';
 import { RedXProvider } from '@/lib/shipping/providers/redx';
-import { resolveWarehouse, getWarehousesForManager } from '@/lib/steadfastAccounts';
+import { resolveWarehouse, resolveRedxApiKey, hasAnyRedxConfig, getWarehousesForManager } from '@/lib/steadfastAccounts';
 
 function computeOrderWeight(
   items: Array<{
@@ -58,19 +58,21 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
     const settings = await GlobalSettings.findOne();
     const redxConfig = settings?.courierConfig?.redx;
+    const searchParams = req.nextUrl.searchParams;
+    const warehouseIdParam = searchParams.get('warehouseId') || searchParams.get('accountId') || undefined;
+    const resolvedApiKey = resolveRedxApiKey(settings?.courierConfig, warehouseIdParam);
 
-    if (!redxConfig?.apiKey) {
+    if (!resolvedApiKey) {
       return NextResponse.json({ 
         message: 'RedX API key is not configured in Settings > Courier.' 
       }, { status: 400 });
     }
 
     const provider = new RedXProvider({
-      apiKey: redxConfig.apiKey,
-      isSandbox: redxConfig.isSandbox,
+      apiKey: resolvedApiKey,
+      isSandbox: redxConfig?.isSandbox,
     });
 
-    const searchParams = req.nextUrl.searchParams;
     const type = searchParams.get('type') || searchParams.get('action') || 'areas';
 
     if (type === 'stores' || type === 'pickup_stores') {
@@ -117,7 +119,7 @@ export async function POST(req: NextRequest) {
     const settings = await GlobalSettings.findOne();
     const redxConfig = settings?.courierConfig?.redx;
 
-    if (!redxConfig?.apiKey) {
+    if (!hasAnyRedxConfig(settings?.courierConfig)) {
       return NextResponse.json({ 
         message: 'RedX API Key is not configured in Settings > Courier.' 
       }, { status: 400 });
@@ -127,11 +129,6 @@ export async function POST(req: NextRequest) {
     const allowedWarehouseIds = isWarehouseManager
       ? new Set(getWarehousesForManager(settings?.courierConfig, session.user?.id).map((w) => w.id))
       : null;
-
-    const provider = new RedXProvider({
-      apiKey: redxConfig.apiKey,
-      isSandbox: redxConfig.isSandbox,
-    });
 
     const results = [];
 
@@ -165,6 +162,15 @@ export async function POST(req: NextRequest) {
         }
         const resolvedWarehouse = resolveWarehouse(settings?.courierConfig, targetWhId);
         const resolvedPickupStoreId = pickup_store_id || resolvedWarehouse?.redxPickupStoreId || undefined;
+        const orderRedxApiKey = resolveRedxApiKey(settings?.courierConfig, resolvedWarehouse?.id || targetWhId);
+        if (!orderRedxApiKey) {
+          results.push({ id: orderId, success: false, message: 'RedX API Key not configured for this warehouse' });
+          continue;
+        }
+        const provider = new RedXProvider({
+          apiKey: orderRedxApiKey,
+          isSandbox: redxConfig?.isSandbox,
+        });
 
         const addr = order.shippingAddress || {};
         const addressParts = [addr.street, addr.city, addr.state, addr.zipCode].filter(Boolean);

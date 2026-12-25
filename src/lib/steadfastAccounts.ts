@@ -8,6 +8,7 @@ export interface SteadfastAccount {
   managerName?: string;
   pathaoStoreId?: string;
   redxPickupStoreId?: string;
+  redxApiKey?: string;
 }
 
 function mapAccount(acc: any, idx: number): SteadfastAccount {
@@ -21,6 +22,7 @@ function mapAccount(acc: any, idx: number): SteadfastAccount {
     managerName: acc.managerName ? String(acc.managerName).trim() : '',
     pathaoStoreId: acc.pathaoStoreId ? String(acc.pathaoStoreId).trim() : '',
     redxPickupStoreId: acc.redxPickupStoreId ? String(acc.redxPickupStoreId).trim() : '',
+    redxApiKey: acc.redxApiKey ? String(acc.redxApiKey).trim() : '',
   };
 }
 
@@ -39,7 +41,8 @@ export function getWarehouses(courierConfig: any): SteadfastAccount[] {
         (acc.name?.trim() ||
           (acc.apiKey?.trim() && acc.secretKey?.trim()) ||
           acc.pathaoStoreId?.trim() ||
-          acc.redxPickupStoreId?.trim())
+          acc.redxPickupStoreId?.trim() ||
+          acc.redxApiKey?.trim())
     )
     .map(mapAccount);
 
@@ -141,6 +144,22 @@ export function resolveSteadfastAccount(
   }
 
   return accounts.find((a) => a.isDefault) || accounts[0];
+}
+
+export function resolveRedxApiKey(
+  courierConfig: any,
+  warehouseId?: string | null
+): string {
+  const wh = resolveWarehouse(courierConfig, warehouseId);
+  if (wh?.redxApiKey) return wh.redxApiKey;
+  if (courierConfig?.redx?.apiKey) return String(courierConfig.redx.apiKey).trim();
+  const anyWhWithRedx = getWarehouses(courierConfig).find((w) => Boolean(w.redxApiKey));
+  return anyWhWithRedx?.redxApiKey || '';
+}
+
+export function hasAnyRedxConfig(courierConfig: any): boolean {
+  if (courierConfig?.redx?.apiKey?.trim()) return true;
+  return getWarehouses(courierConfig).some((w) => Boolean(w.redxApiKey));
 }
 
 export function getWarehousesForManager(

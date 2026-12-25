@@ -9,6 +9,7 @@ import {
   getWarehouses,
   resolveSteadfastAccount,
   getWarehousesForManager,
+  hasAnyRedxConfig,
 } from '@/lib/steadfastAccounts';
 import {
   getSteadfastBalance,
@@ -272,7 +273,7 @@ export async function GET(req: NextRequest) {
     const configuredProviders = {
       steadfast: allSteadfastAccounts.length > 0,
       pathao: Boolean(courierConfig?.pathao?.apiToken || (courierConfig?.pathao?.clientId && courierConfig?.pathao?.clientSecret)),
-      redx: Boolean(courierConfig?.redx?.apiKey),
+      redx: hasAnyRedxConfig(courierConfig),
     };
 
     const accounts =

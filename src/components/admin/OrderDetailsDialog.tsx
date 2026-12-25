@@ -109,7 +109,7 @@ export default function OrderDetailsDialog({
   const warehouses = getWarehouses(settings?.courierConfig);
   const isSteadfastConfigured = steadfastAccounts.length > 0;
   const isPathaoConfigured = Boolean(settings?.courierConfig?.pathao?.apiToken || (settings?.courierConfig?.pathao?.clientId && settings?.courierConfig?.pathao?.clientSecret));
-  const isRedxConfigured = Boolean(settings?.courierConfig?.redx?.apiKey);
+  const isRedxConfigured = Boolean(settings?.courierConfig?.redx?.apiKey || warehouses.some((w) => w.redxApiKey));
   const hasAnyCourier = isSteadfastConfigured || isPathaoConfigured || isRedxConfigured;
 
   // Auto-select order's assigned warehouse or default warehouse

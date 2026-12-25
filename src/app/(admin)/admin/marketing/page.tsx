@@ -110,6 +110,7 @@ const marketingSettingsSchema = z.object({
       managerName: z.string().nullish().transform(val => val ?? ''),
       pathaoStoreId: z.string().nullish().transform(val => val ?? ''),
       redxPickupStoreId: z.string().nullish().transform(val => val ?? ''),
+      redxApiKey: z.string().nullish().transform(val => val ?? ''),
     })).optional().default([]),
     pathao: z.object({
       apiToken: z.string().nullish().transform(val => val ?? ''),
@@ -358,6 +359,7 @@ export default function MarketingSettingsPage() {
                         managerName: '',
                         pathaoStoreId: result.data.courierConfig?.pathao?.storeId || '',
                         redxPickupStoreId: '',
+                        redxApiKey: '',
                       }];
                     }
                     return [];
@@ -1444,7 +1446,7 @@ export default function MarketingSettingsPage() {
                             Load Pathao Stores
                           </Button>
                         )}
-                        {form.watch('courierConfig.redx.apiKey') && (
+                        {(form.watch('courierConfig.redx.apiKey') || (form.watch('courierConfig.steadfastAccounts') || []).some((a) => Boolean(a.redxApiKey))) && (
                           <Button
                             type="button"
                             variant="outline"
@@ -1476,6 +1478,7 @@ export default function MarketingSettingsPage() {
                                 managerName: '',
                                 pathaoStoreId: '',
                                 redxPickupStoreId: '',
+                                redxApiKey: '',
                               },
                             ];
                             form.setValue('courierConfig.steadfastAccounts', next, { shouldDirty: true });
@@ -1644,8 +1647,8 @@ export default function MarketingSettingsPage() {
                                 </div>
                               </div>
 
-                              {/* Optional Pathao & RedX Store Mapping (uses single Pathao / RedX API) */}
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-border/60">
+                              {/* Optional Pathao & RedX Store / API Mapping */}
+                              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-border/60">
                                 <div className="space-y-1">
                                   <Label className="font-bold text-xs">Pathao Store ID (Optional)</Label>
                                   {pathaoStores.length > 0 ? (
@@ -1669,7 +1672,7 @@ export default function MarketingSettingsPage() {
                                   ) : (
                                     <Input
                                       type="text"
-                                      placeholder="e.g. 12345 (Leave blank for default Pathao Store)"
+                                      placeholder="e.g. 12345 (Default Pathao Store)"
                                       value={acc.pathaoStoreId || ''}
                                       onChange={(e) => {
                                         const updated = accounts.map((a, i) =>
@@ -1704,7 +1707,7 @@ export default function MarketingSettingsPage() {
                                   ) : (
                                     <Input
                                       type="text"
-                                      placeholder="e.g. 67890 (Leave blank for default RedX Store)"
+                                      placeholder="e.g. 67890 (Default RedX Store)"
                                       value={acc.redxPickupStoreId || ''}
                                       onChange={(e) => {
                                         const updated = accounts.map((a, i) =>
@@ -1715,6 +1718,21 @@ export default function MarketingSettingsPage() {
                                       className="h-10 rounded-lg text-xs font-mono"
                                     />
                                   )}
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="font-bold text-xs">RedX API Token (Optional — Separate Shop)</Label>
+                                  <Input
+                                    type="password"
+                                    placeholder="Leave blank to use default RedX API Key"
+                                    value={acc.redxApiKey || ''}
+                                    onChange={(e) => {
+                                      const updated = accounts.map((a, i) =>
+                                        i === idx ? { ...a, redxApiKey: e.target.value } : a
+                                      );
+                                      form.setValue('courierConfig.steadfastAccounts', updated, { shouldDirty: true });
+                                    }}
+                                    className="h-10 rounded-lg text-xs font-mono"
+                                  />
                                 </div>
                               </div>
                             </div>

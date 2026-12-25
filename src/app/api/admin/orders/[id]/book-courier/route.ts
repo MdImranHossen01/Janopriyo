@@ -5,7 +5,7 @@ import GlobalSettings from '@/models/GlobalSettings';
 import { SteadfastProvider } from '@/lib/shipping/providers/steadfast';
 import { PathaoProvider } from '@/lib/shipping/providers/pathao';
 import { RedXProvider } from '@/lib/shipping/providers/redx';
-import { resolveSteadfastAccount, resolveWarehouse, getWarehousesForManager } from '@/lib/steadfastAccounts';
+import { resolveSteadfastAccount, resolveWarehouse, resolveRedxApiKey, hasAnyRedxConfig, getWarehousesForManager } from '@/lib/steadfastAccounts';
 import { auth } from '@/auth';
 import connectToDatabase from '@/lib/db';
 
@@ -94,7 +94,8 @@ export async function POST(
     const resolvedSteadfast = resolveSteadfastAccount(settings.courierConfig, targetAccountId);
     const resolvedWarehouse = resolveWarehouse(settings.courierConfig, targetAccountId);
     const isPathaoConfigured = Boolean(pathao?.apiToken || (pathao?.clientId && pathao?.clientSecret));
-    const requestedProvider = body.provider || body.courier || (resolvedSteadfast ? 'steadfast' : isPathaoConfigured ? 'pathao' : redx?.apiKey ? 'redx' : 'none');
+    const isRedxAvailable = hasAnyRedxConfig(settings.courierConfig);
+    const requestedProvider = body.provider || body.courier || (resolvedSteadfast ? 'steadfast' : isPathaoConfigured ? 'pathao' : isRedxAvailable ? 'redx' : 'none');
 
     let provider = null;
     let courierName = '';
@@ -174,12 +175,13 @@ export async function POST(
       courierAccountId = resolvedWarehouse?.id;
       courierAccountName = resolvedWarehouse?.name;
     } else if (requestedProvider === 'redx') {
-      if (!redx?.apiKey) {
+      const resolvedRedxKey = resolveRedxApiKey(settings.courierConfig, resolvedWarehouse?.id || targetAccountId);
+      if (!resolvedRedxKey) {
         return NextResponse.json({ message: 'RedX API Key is missing in Settings > Courier.' }, { status: 400 });
       }
       provider = new RedXProvider({
-        apiKey: redx.apiKey,
-        isSandbox: redx.isSandbox,
+        apiKey: resolvedRedxKey,
+        isSandbox: redx?.isSandbox,
       });
       courierName = 'RedX';
       courierAccountId = resolvedWarehouse?.id;

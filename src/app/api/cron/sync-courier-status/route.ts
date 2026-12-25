@@ -3,7 +3,7 @@ import connectToDatabase from '@/lib/db';
 import Order from '@/models/Order';
 import GlobalSettings from '@/models/GlobalSettings';
 import { getSteadfastStatus } from '@/lib/steadfast';
-import { getSteadfastAccounts, resolveSteadfastAccount } from '@/lib/steadfastAccounts';
+import { getSteadfastAccounts, resolveSteadfastAccount, resolveRedxApiKey, hasAnyRedxConfig } from '@/lib/steadfastAccounts';
 import { getPathaoStatus, PathaoProvider } from '@/lib/pathao';
 import { getRedXStatus, RedXProvider } from '@/lib/redx';
 import { auth } from '@/auth';
@@ -80,12 +80,8 @@ async function handleSyncCourierStatus(req: NextRequest) {
         })
       : null;
 
-    // RedX credentials
-    const redxApiKey = settingsDoc.courierConfig?.redx?.apiKey;
-    const isRedxConfigured = Boolean(redxApiKey);
-    const redxConfig = isRedxConfigured
-      ? { apiKey: redxApiKey!, isSandbox: settingsDoc.courierConfig?.redx?.isSandbox }
-      : null;
+    // RedX credentials (supports per-warehouse RedX API key or global default)
+    const isRedxConfigured = hasAnyRedxConfig(settingsDoc.courierConfig);
 
     if (!isSteadfastConfigured && !isPathaoConfigured && !isRedxConfigured) {
       return NextResponse.json(
@@ -205,7 +201,11 @@ async function handleSyncCourierStatus(req: NextRequest) {
 
         // ── 3. REDX SYNC ──
         } else if (courierName.includes('redx')) {
-          if (!redxConfig) {
+          const orderRedxKey = resolveRedxApiKey(
+            settingsDoc.courierConfig,
+            order.shippingDetails?.courierAccountId
+          );
+          if (!orderRedxKey) {
             results.push({
               orderId: order._id,
               shortId: order.shortId,
@@ -217,7 +217,10 @@ async function handleSyncCourierStatus(req: NextRequest) {
           }
 
           redxCount++;
-          const statusData = await getRedXStatus(consignmentId, redxConfig);
+          const statusData = await getRedXStatus(consignmentId, {
+            apiKey: orderRedxKey,
+            isSandbox: settingsDoc.courierConfig?.redx?.isSandbox,
+          });
           const trackingList = statusData?.tracking || [];
           const latestMsg = trackingList.length > 0 ? trackingList[trackingList.length - 1]?.message_en : '';
           courierStatus = statusData?.status || statusData?.parcel?.status || latestMsg || '';
