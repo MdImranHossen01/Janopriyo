@@ -27,7 +27,7 @@ function mapAccount(acc: any, idx: number): SteadfastAccount {
 }
 
 /**
- * Returns all configured warehouses (for Steadfast, Pathao, RedX, and Warehouse Manager assignment).
+ * Returns all configured warehouses (for Steadfast, Pathao, RedX, and Store Manager assignment).
  */
 export function getWarehouses(courierConfig: any): SteadfastAccount[] {
   const rawList = Array.isArray(courierConfig?.steadfastAccounts)

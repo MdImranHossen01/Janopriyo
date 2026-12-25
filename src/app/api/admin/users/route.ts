@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import connectToDatabase from '@/lib/db';
 import User from '@/models/User';
 import Order from '@/models/Order'; // Import to ensure model is registered
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
     if (eligibleWarehouseManagers) {
       const staffUsers = await User.find({
         $or: [
-          { role: { $in: ['super_admin', 'admin', 'manager', 'moderator', 'warehouse_manager'] } },
+          { role: { $in: ['super_admin', 'admin', 'manager', 'moderator', 'store_manager'] } },
           { isWarehouseManager: true },
         ],
       })
@@ -205,13 +206,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Email or Mobile Number is required' }, { status: 400 });
     }
 
-    const allowedRoles = ['admin', 'manager', 'moderator', 'warehouse_manager', 'user'];
+    const allowedRoles = ['admin', 'manager', 'moderator', 'store_manager', 'user'];
     const targetRole = allowedRoles.includes(role) ? role : 'admin';
     const roleLabels: Record<string, string> = {
       admin: 'Admin',
       manager: 'Manager',
       moderator: 'Moderator',
-      warehouse_manager: 'Warehouse Manager',
+      store_manager: 'Store Manager',
       user: 'User',
     };
     const roleDisplayName = roleLabels[targetRole] || targetRole;
@@ -284,6 +285,15 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    await logStaffActivity(session, {
+      action: ACTIONS.UPDATE_USER_ROLE,
+      resource: 'User',
+      resourceId: String(user._id),
+      method: 'POST',
+      summary: `Assigned ${roleDisplayName} role to ${user.email || user.phone || identifier}`,
+      details: { targetEmail: user.email, targetPhone: user.phone, role: user.role },
+    });
+
     return NextResponse.json({ 
       message: `Successfully assigned ${roleDisplayName} role to ${identifier}`,
       user: {
@@ -323,7 +333,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ message: 'Invalid data' }, { status: 400 });
     }
 
-    if (hasRoleUpdate && !['user', 'admin', 'manager', 'moderator', 'warehouse_manager'].includes(role)) {
+    if (hasRoleUpdate && !['user', 'admin', 'manager', 'moderator', 'store_manager'].includes(role)) {
       return NextResponse.json({ message: 'Invalid role' }, { status: 400 });
     }
 
@@ -342,7 +352,7 @@ export async function PATCH(req: NextRequest) {
         return NextResponse.json({ message: 'Cannot change role of super_admin' }, { status: 403 });
       }
       userToUpdate.role = role;
-      if (role === 'warehouse_manager') {
+      if (role === 'store_manager') {
         userToUpdate.isWarehouseManager = true;
       }
     }
@@ -353,10 +363,21 @@ export async function PATCH(req: NextRequest) {
 
     await userToUpdate.save();
 
+    await logStaffActivity(session, {
+      action: ACTIONS.UPDATE_USER_ROLE,
+      resource: 'User',
+      resourceId: String(userToUpdate._id),
+      method: 'PATCH',
+      summary: hasRoleUpdate
+        ? `Updated ${userToUpdate.email || userToUpdate.name} role to ${role}`
+        : `Updated Store Manager flag for ${userToUpdate.email || userToUpdate.name} to ${Boolean(userToUpdate.isWarehouseManager)}`,
+      details: { targetEmail: userToUpdate.email, role: userToUpdate.role, isWarehouseManager: Boolean(userToUpdate.isWarehouseManager) },
+    });
+
     return NextResponse.json({
       message: hasRoleUpdate
         ? `User role updated to ${role} successfully`
-        : `Warehouse manager status updated successfully`,
+        : `Store manager status updated successfully`,
       isWarehouseManager: Boolean(userToUpdate.isWarehouseManager),
     });
   } catch (error) {
@@ -425,6 +446,15 @@ export async function DELETE(req: NextRequest) {
     }
 
     await User.deleteOne({ _id: userId });
+
+    await logStaffActivity(session, {
+      action: ACTIONS.DELETE_USER,
+      resource: 'User',
+      resourceId: String(userId),
+      method: 'DELETE',
+      summary: `Deleted user ${userToDelete.email || userToDelete.name} (${userToDelete.role})`,
+      details: { deletedEmail: userToDelete.email, deletedName: userToDelete.name, deletedRole: userToDelete.role },
+    });
 
     return NextResponse.json({ message: 'User deleted successfully' });
   } catch (error) {

@@ -381,6 +381,11 @@ const data = {
           superOnly: true,
         },
         {
+          title: "Activity Logs",
+          url: "/admin/activity-logs",
+          superOnly: true,
+        },
+        {
           title: "Infrastructure & Marketing",
           url: "/admin/system-design",
           superOnly: true,
@@ -547,7 +552,7 @@ function NavMain({
 }) {
   const { setOpenMobile, isMobile } = useSidebar()
 
-  const isWarehouseManager = role === 'warehouse_manager';
+  const isWarehouseManager = role === 'store_manager';
   const isLimitedStaff = role === 'manager' || role === 'moderator';
   const allowedPrefixes = isWarehouseManager
     ? ["/admin/orders", "/admin/steadfast"]

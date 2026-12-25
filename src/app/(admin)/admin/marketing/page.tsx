@@ -1574,7 +1574,7 @@ export default function MarketingSettingsPage() {
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="font-bold text-xs">Warehouse Manager</Label>
+                                  <Label className="font-bold text-xs">Store Manager</Label>
                                   <select
                                     value={acc.managerUserId || ''}
                                     onChange={(e) => {

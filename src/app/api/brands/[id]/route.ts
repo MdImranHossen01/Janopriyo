@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Brand from '@/models/Brand';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import { purgeCloudflareCache } from '@/lib/cloudflareCache';
 
 // GET a single brand
@@ -56,6 +57,15 @@ export async function PUT(
     }
 
     await purgeCloudflareCache().catch(() => {});
+    await logStaffActivity(session, {
+      action: ACTIONS.UPDATE_BRAND,
+      resource: 'Brand',
+      resourceId: String(id),
+      method: 'PUT',
+      summary: `Updated brand "${(updated as any).name}"`,
+      details: { name: (updated as any).name, updatedFields: Object.keys(updateData) },
+    });
+
     return NextResponse.json(updated);
   } catch (error: any) {
     console.error('Error updating brand:', error);
@@ -95,6 +105,15 @@ export async function DELETE(
     }
 
     await purgeCloudflareCache().catch(() => {});
+    await logStaffActivity(session, {
+      action: ACTIONS.DELETE_BRAND,
+      resource: 'Brand',
+      resourceId: String(id),
+      method: 'DELETE',
+      summary: `Deleted brand "${(deleted as any).name}"`,
+      details: { name: (deleted as any).name },
+    });
+
     return NextResponse.json({ message: 'Brand deleted successfully' });
   } catch (error: any) {
     console.error('Error deleting brand:', error);

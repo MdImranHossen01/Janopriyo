@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import connectToDatabase from '@/lib/db';
 import Coupon from '@/models/Coupon';
 
@@ -38,6 +39,15 @@ export async function PUT(
       return NextResponse.json({ message: 'Coupon not found' }, { status: 404 });
     }
 
+    await logStaffActivity(session, {
+      action: ACTIONS.UPDATE_COUPON,
+      resource: 'Coupon',
+      resourceId: String(coupon._id),
+      method: 'PUT',
+      summary: `Updated coupon "${coupon.code}"`,
+      details: { code: coupon.code, updatedFields: Object.keys(updatePayload) },
+    });
+
     return NextResponse.json(coupon);
   } catch (error: any) {
     console.error('Error updating coupon:', error);
@@ -63,6 +73,15 @@ export async function DELETE(
     if (!coupon) {
       return NextResponse.json({ message: 'Coupon not found' }, { status: 404 });
     }
+
+    await logStaffActivity(session, {
+      action: ACTIONS.DELETE_COUPON,
+      resource: 'Coupon',
+      resourceId: String(id),
+      method: 'DELETE',
+      summary: `Deleted coupon "${coupon.code}"`,
+      details: { code: coupon.code },
+    });
 
     return NextResponse.json({ message: 'Coupon deleted successfully' });
   } catch (error: any) {

@@ -7,6 +7,7 @@ import '@/models/Brand';
 import '@/models/Reseller';
 import Product from '@/models/Product';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import { generateUniqueSlug } from '@/lib/slugify-server';
 import { purgeProductCache } from '@/lib/cloudflareCache';
 
@@ -381,6 +382,14 @@ export async function POST(req: NextRequest) {
           revalidatePath(`/product/${newProduct.slug}`, 'page');
         }
         await purgeProductCache({ productId: newProduct?._id?.toString(), slug: newProduct?.slug }).catch(() => {});
+        await logStaffActivity(session, {
+          action: ACTIONS.CREATE_PRODUCT,
+          resource: 'Product',
+          resourceId: String(newProduct._id),
+          method: 'POST',
+          summary: `Created product "${newProduct.name}" (৳${newProduct.price || 0})`,
+          details: { name: newProduct.name, slug: newProduct.slug, price: newProduct.price, sku: newProduct.sku },
+        });
         return NextResponse.json(newProduct, { status: 201 });
       } catch (error: any) {
         lastError = error;
@@ -541,6 +550,14 @@ export async function DELETE(req: NextRequest) {
     if (resellerProducts.length > 0) {
       message += ` (${resellerProducts.length} reseller product(s) were protected and preserved).`;
     }
+
+    await logStaffActivity(session, {
+      action: ACTIONS.DELETE_PRODUCT,
+      resource: 'Product',
+      method: 'DELETE',
+      summary: `Bulk deleted ${deleteResult.deletedCount} product(s)`,
+      details: { deletedCount: deleteResult.deletedCount, skippedResellerCount: resellerProducts.length },
+    });
 
     return NextResponse.json({
       success: true,

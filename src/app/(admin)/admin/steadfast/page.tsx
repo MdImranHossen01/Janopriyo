@@ -101,7 +101,7 @@ interface ParcelStatsPayload {
 
 export default function SteadfastHubPage() {
   const { data: session } = useSession();
-  const isWarehouseManager = (session?.user as any)?.role === 'warehouse_manager';
+  const isWarehouseManager = (session?.user as any)?.role === 'store_manager';
   const [loadingOverview, setLoadingOverview] = useState(true);
   const [selectedProvider, setSelectedProvider] = useState<'steadfast' | 'pathao' | 'redx'>('steadfast');
   const [configuredProviders, setConfiguredProviders] = useState({ steadfast: true, pathao: false, redx: false });

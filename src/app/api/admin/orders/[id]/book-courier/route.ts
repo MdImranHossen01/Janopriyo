@@ -8,6 +8,7 @@ import { RedXProvider } from '@/lib/shipping/providers/redx';
 import { resolveSteadfastAccount, resolveWarehouse, resolveRedxApiKey, hasAnyRedxConfig, getWarehousesForManager } from '@/lib/steadfastAccounts';
 import { auth } from '@/auth';
 import connectToDatabase from '@/lib/db';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 
 export async function POST(
   req: NextRequest,
@@ -16,7 +17,7 @@ export async function POST(
   try {
     const session = await auth();
     const currentRole = (session?.user as any)?.role;
-    if (!session || !(['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(currentRole))) {
+    if (!session || !(['admin', 'super_admin', 'manager', 'moderator', 'store_manager'].includes(currentRole))) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
@@ -79,7 +80,7 @@ export async function POST(
     }
 
     const { steadfast, pathao, redx } = settings.courierConfig;
-    const isWarehouseManager = currentRole === 'warehouse_manager';
+    const isWarehouseManager = currentRole === 'store_manager';
     let targetAccountId = body.courierAccountId || order.warehouseId;
     if (isWarehouseManager) {
       const myWarehouses = getWarehousesForManager(settings.courierConfig, session.user?.id);
@@ -217,6 +218,21 @@ export async function POST(
             }
           }
         );
+
+        await logStaffActivity(session, {
+          action: ACTIONS.BOOK_COURIER,
+          resource: 'Courier',
+          resourceId: String(order._id),
+          method: 'POST',
+          summary: `Booked Order #${order.shortId || String(order._id).slice(-8).toUpperCase()} with ${courierName}${courierAccountName ? ` (${courierAccountName})` : ''}`,
+          details: {
+            shortId: order.shortId,
+            courierName,
+            warehouseName: courierAccountName,
+            trackingId: result.tracking_code,
+            consignmentId: result.consignment_id,
+          },
+        });
 
         return NextResponse.json({ 
           message: `${courierName} booked successfully`, 

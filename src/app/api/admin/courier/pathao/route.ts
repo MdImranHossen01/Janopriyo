@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import connectToDatabase from '@/lib/db';
 import Order from '@/models/Order';
 import '@/models/Product';
@@ -51,7 +52,7 @@ function computeOrderWeight(
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
-    if (!session || !(['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager', 'reseller'].includes((session.user as any)?.role))) {
+    if (!session || !(['admin', 'super_admin', 'manager', 'moderator', 'store_manager', 'reseller'].includes((session.user as any)?.role))) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest) {
   try {
     const session = await auth();
     const currentRole = (session?.user as any)?.role;
-    if (!session || !(['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(currentRole))) {
+    if (!session || !(['admin', 'super_admin', 'manager', 'moderator', 'store_manager'].includes(currentRole))) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
@@ -121,7 +122,7 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
-    const isWarehouseManager = currentRole === 'warehouse_manager';
+    const isWarehouseManager = currentRole === 'store_manager';
     const allowedWarehouseIds = isWarehouseManager
       ? new Set(getWarehousesForManager(settings?.courierConfig, session.user?.id).map((w) => w.id))
       : null;
@@ -245,6 +246,16 @@ export async function POST(req: NextRequest) {
 
     const successCount = results.filter(r => r.success).length;
     const failCount = results.length - successCount;
+
+    if (successCount > 0) {
+      await logStaffActivity(session, {
+        action: ACTIONS.BOOK_COURIER,
+        resource: 'Courier',
+        method: 'POST',
+        summary: `Bulk booked ${successCount} order(s) with Pathao`,
+        details: { courier: 'Pathao', successCount, failCount, orderIds },
+      });
+    }
 
     return NextResponse.json({
       message: `Processed ${results.length} orders. Success: ${successCount}, Failed: ${failCount}`,

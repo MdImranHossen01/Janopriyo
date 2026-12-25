@@ -232,7 +232,7 @@ const authProxy = auth(async (req) => {
 
   // ── 3. Redirect logged-in users away from auth pages ──────────────────────
   if (isAuthRoute && isLoggedIn) {
-    if (role === "warehouse_manager") {
+    if (role === "store_manager") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/orders"));
     }
     if (role === "admin" || role === "super_admin" || role === "manager" || role === "moderator") {
@@ -250,11 +250,11 @@ const authProxy = auth(async (req) => {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/login"));
     }
 
-    if (role !== "admin" && role !== "super_admin" && role !== "manager" && role !== "moderator" && role !== "warehouse_manager") {
+    if (role !== "admin" && role !== "super_admin" && role !== "manager" && role !== "moderator" && role !== "store_manager") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/"));
     }
 
-    if (role === "warehouse_manager") {
+    if (role === "store_manager") {
       const isAllowedForWarehouseManager =
         nextUrl.pathname === "/admin/orders" ||
         nextUrl.pathname.startsWith("/admin/orders/") ||
@@ -297,6 +297,7 @@ const authProxy = auth(async (req) => {
     // All System Settings pages are strictly super_admin only
     const superAdminOnlyPaths = [
       "/admin/system-design",
+      "/admin/activity-logs",
       "/admin/coupons",
       "/admin/settings",
       "/admin/marketing",
@@ -316,7 +317,7 @@ const authProxy = auth(async (req) => {
   // ── 5. /dashboard redirect ─────────────────────────────────────────────────
   // Note: /dashboard/wishlist is customer-facing and must never redirect away!
   if (nextUrl.pathname === "/dashboard") {
-    if (role === "warehouse_manager") {
+    if (role === "store_manager") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/orders"));
     }
     if (role === "admin" || role === "super_admin" || role === "manager" || role === "moderator") {

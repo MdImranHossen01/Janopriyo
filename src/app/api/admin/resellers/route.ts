@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import dbConnect from '@/lib/db';
 import Reseller from '@/models/Reseller';
 import User from '@/models/User';
@@ -186,6 +187,15 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    await logStaffActivity(session, {
+      action: ACTIONS.UPDATE_RESELLER,
+      resource: 'Reseller',
+      resourceId: String(updated?._id || ''),
+      method: 'PATCH',
+      summary: `Updated reseller "${updated?.storeName || updated?.subdomain || 'Store'}"${updated?.status ? ` (${updated.status})` : ''}`,
+      details: { storeName: updated?.storeName, subdomain: updated?.subdomain, status: updated?.status },
+    });
+
     return NextResponse.json({ success: true, reseller: updated, domainProvision });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
@@ -268,6 +278,15 @@ export async function DELETE(request: NextRequest) {
       AbandonedCart.deleteMany({ resellerId }),
       Reseller.findByIdAndDelete(resellerId),
     ]);
+
+    await logStaffActivity(session, {
+      action: ACTIONS.DELETE_RESELLER,
+      resource: 'Reseller',
+      resourceId: String(resellerId),
+      method: 'DELETE',
+      summary: `Deleted reseller store "${reseller.storeName || reseller.subdomain}"`,
+      details: { storeName: reseller.storeName, subdomain: reseller.subdomain },
+    });
 
     return NextResponse.json({
       success: true,

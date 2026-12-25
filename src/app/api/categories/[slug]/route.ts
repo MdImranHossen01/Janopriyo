@@ -6,6 +6,7 @@ import connectToDatabase from '@/lib/db';
 import Category from '@/models/Category';
 import Product from '@/models/Product';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import { purgePathsForOrigins, getMotherOrigins } from '@/lib/cloudflareCache';
 
 // GET a single category
@@ -77,6 +78,15 @@ export async function PUT(
     revalidatePath('/shop', 'page');
     await purgePathsForOrigins(getMotherOrigins(), ['/', '/shop']).catch(() => {});
 
+    await logStaffActivity(session, {
+      action: ACTIONS.UPDATE_CATEGORY,
+      resource: 'Category',
+      resourceId: String(updatedCategory._id),
+      method: 'PUT',
+      summary: `Updated category "${updatedCategory.name}"`,
+      details: { name: updatedCategory.name, updatedFields: Object.keys(updateData) },
+    });
+
     return NextResponse.json(updatedCategory);
   } catch (error) {
     console.error('Error updating category:', error);
@@ -144,6 +154,15 @@ export async function DELETE(
           console.error('Failed to delete category image from Cloudflare R2:', r2Err);
         }
       }
+
+      await logStaffActivity(authSession, {
+        action: ACTIONS.DELETE_CATEGORY,
+        resource: 'Category',
+        resourceId: String(category._id),
+        method: 'DELETE',
+        summary: `Deleted category "${category.name}"`,
+        details: { name: category.name, slug: category.slug },
+      });
 
       return NextResponse.json({ message: 'Category deleted successfully' });
     } finally {

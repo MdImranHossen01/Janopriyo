@@ -91,7 +91,7 @@ function FraudCheckBadge({ phone, initialData }: { phone?: string; initialData?:
 
 function OrdersContent() {
   const { data: session } = useSession();
-  const isWarehouseManager = (session?.user as any)?.role === 'warehouse_manager';
+  const isWarehouseManager = (session?.user as any)?.role === 'store_manager';
   const router = useRouter();
   const searchParams = useSearchParams();
   const [currentPage, setCurrentPage] = useState(Math.max(1, parseInt(searchParams.get('page') || '1')));
@@ -276,7 +276,7 @@ function OrdersContent() {
     };
   }, [currentPage, debouncedSearchTerm, statusFilter, dateFilter.from, dateFilter.to, resellerFilter, warehouseFilter, commissionFilter, filterLastContacted]);
 
-  // Fetch resellers for filter (skip for warehouse_manager to avoid unnecessary 401/403 API call)
+  // Fetch resellers for filter (skip for store_manager to avoid unnecessary 401/403 API call)
   useEffect(() => {
     if (isWarehouseManager) return;
     fetch('/api/admin/resellers')

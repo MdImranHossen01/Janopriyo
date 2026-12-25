@@ -112,7 +112,7 @@ function UsersContent() {
   const [adminName, setAdminName] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [adminImage, setAdminImage] = useState('');
-  const [assignRole, setAssignRole] = useState<'admin' | 'manager' | 'moderator' | 'warehouse_manager' | 'user'>('admin');
+  const [assignRole, setAssignRole] = useState<'admin' | 'manager' | 'moderator' | 'store_manager' | 'user'>('admin');
   const [isAssigning, setIsAssigning] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -732,12 +732,12 @@ function UsersContent() {
                               </DropdownMenuItem>
                             )}
 
-                            {user.role !== 'warehouse_manager' && (
+                            {user.role !== 'store_manager' && (
                               <DropdownMenuItem 
-                                onClick={() => handleUpdateRole(user._id, 'warehouse_manager')}
+                                onClick={() => handleUpdateRole(user._id, 'store_manager')}
                                 className="cursor-pointer text-amber-600 font-bold text-xs"
                               >
-                                <UserCog className="mr-2 h-3.5 w-3.5 text-amber-600" /> Make Warehouse Manager
+                                <UserCog className="mr-2 h-3.5 w-3.5 text-amber-600" /> Make Store Manager
                               </DropdownMenuItem>
                             )}
 
@@ -840,9 +840,9 @@ function UsersContent() {
                             <UserCog className="mr-1.5 h-3.5 w-3.5 text-purple-600" /> Make Moderator
                           </DropdownMenuItem>
                         )}
-                        {user.role !== 'warehouse_manager' && (
-                          <DropdownMenuItem onClick={() => handleUpdateRole(user._id, 'warehouse_manager')} className="text-amber-600 font-bold text-xs">
-                            <UserCog className="mr-1.5 h-3.5 w-3.5 text-amber-600" /> Make Warehouse Manager
+                        {user.role !== 'store_manager' && (
+                          <DropdownMenuItem onClick={() => handleUpdateRole(user._id, 'store_manager')} className="text-amber-600 font-bold text-xs">
+                            <UserCog className="mr-1.5 h-3.5 w-3.5 text-amber-600" /> Make Store Manager
                           </DropdownMenuItem>
                         )}
                         {user.role !== 'user' && (
@@ -1001,7 +1001,7 @@ function UsersContent() {
                   { id: 'admin', label: 'Admin', desc: 'Full admin access' },
                   { id: 'manager', label: 'Manager', desc: 'Products & Orders' },
                   { id: 'moderator', label: 'Moderator', desc: 'Order review & CMS' },
-                  { id: 'warehouse_manager', label: 'Warehouse Manager', desc: 'Own warehouse orders only' },
+                  { id: 'store_manager', label: 'Store Manager', desc: 'Own warehouse orders only' },
                   { id: 'user', label: 'User / Customer', desc: 'Standard account' },
                 ].map((r) => {
                   const isSelected = assignRole === r.id;

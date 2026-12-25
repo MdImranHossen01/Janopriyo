@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { auth } from '@/auth';
 import connectToDatabase from '@/lib/db';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import GlobalSettings from '@/models/GlobalSettings';
 import Order from '@/models/Order';
 import {
@@ -249,7 +250,7 @@ export async function GET(req: NextRequest) {
     const role = (session?.user as any)?.role;
     if (
       !session?.user ||
-      !['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(role)
+      !['admin', 'super_admin', 'manager', 'moderator', 'store_manager'].includes(role)
     ) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
@@ -257,7 +258,7 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
     const settingsDoc = await GlobalSettings.findOne().sort({ updatedAt: -1 });
     const courierConfig = settingsDoc?.courierConfig;
-    const isWarehouseManager = role === 'warehouse_manager';
+    const isWarehouseManager = role === 'store_manager';
 
     const searchParams = req.nextUrl.searchParams;
     const rawProvider = (searchParams.get('provider') || 'steadfast').toLowerCase();
@@ -540,7 +541,7 @@ export async function POST(req: NextRequest) {
     const role = (session?.user as any)?.role;
     if (
       !session?.user ||
-      !['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(role)
+      !['admin', 'super_admin', 'manager', 'moderator', 'store_manager'].includes(role)
     ) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
@@ -588,6 +589,14 @@ export async function POST(req: NextRequest) {
           ? `${cleanOrigin}/api/webhooks/redx?token=${newToken}`
           : `${cleanOrigin}/api/webhooks/${targetProvider}`;
 
+      await logStaffActivity(session, {
+        action: ACTIONS.ROTATE_WEBHOOK,
+        resource: 'Courier',
+        method: 'POST',
+        summary: `Generated new ${targetProvider.toUpperCase()} Webhook Secret`,
+        details: { provider: targetProvider },
+      });
+
       return NextResponse.json({
         success: true,
         provider: targetProvider,
@@ -602,14 +611,14 @@ export async function POST(req: NextRequest) {
 
       let targetAccountId = accountId ? String(accountId).trim() : '';
 
-      // If orderId provided, enforce warehouse_manager isolation & auto-detect accountId
+      // If orderId provided, enforce store_manager isolation & auto-detect accountId
       if (orderId) {
         const order = await Order.findById(orderId).select('warehouseId shippingDetails shortId').lean() as any;
         if (!order) {
           return NextResponse.json({ message: 'Order not found.' }, { status: 404 });
         }
         const orderWhId = order.shippingDetails?.courierAccountId || order.warehouseId || '';
-        if (role === 'warehouse_manager') {
+        if (role === 'store_manager') {
           const myWhs = getWarehousesForManager(settingsDoc.courierConfig, session.user.id);
           const myIds = new Set(myWhs.map((w) => w.id));
           if (!orderWhId || !myIds.has(orderWhId)) {
@@ -619,7 +628,7 @@ export async function POST(req: NextRequest) {
         } else if (!targetAccountId) {
           targetAccountId = orderWhId;
         }
-      } else if (role === 'warehouse_manager') {
+      } else if (role === 'store_manager') {
         const myWhs = getWarehousesForManager(settingsDoc.courierConfig, session.user.id);
         const myIds = new Set(myWhs.map((w) => w.id));
         if (!targetAccountId || !myIds.has(targetAccountId)) {

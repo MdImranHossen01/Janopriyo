@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import connectToDatabase from '@/lib/db';
 import Coupon from '@/models/Coupon';
 
@@ -66,6 +67,15 @@ export async function POST(req: NextRequest) {
       expiryDate: parsedExpiryDate,
       usageLimit,
       isActive: isActive !== undefined ? isActive : true
+    });
+
+    await logStaffActivity(session, {
+      action: ACTIONS.CREATE_COUPON,
+      resource: 'Coupon',
+      resourceId: String(coupon._id),
+      method: 'POST',
+      summary: `Created coupon "${coupon.code}" (${coupon.discountType === 'percentage' ? `${coupon.discountValue}%` : `৳${coupon.discountValue}`})`,
+      details: { code: coupon.code, discountType: coupon.discountType, discountValue: coupon.discountValue },
     });
 
     return NextResponse.json(coupon, { status: 201 });

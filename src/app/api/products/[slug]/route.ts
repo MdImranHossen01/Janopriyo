@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/db';
 import Product from '@/models/Product';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import { generateUniqueSlug } from '@/lib/slugify-server';
 import { CACHE_TAGS } from '@/lib/data-fetching';
 import { purgeProductCache } from '@/lib/cloudflareCache';
@@ -354,6 +355,15 @@ export async function PUT(
     }
     await purgeProductCache({ productId: updatedProduct?._id?.toString(), slug: updatedProduct?.slug }).catch(() => {});
 
+    await logStaffActivity(session, {
+      action: ACTIONS.UPDATE_PRODUCT,
+      resource: 'Product',
+      resourceId: String(updatedProduct._id),
+      method: 'PUT',
+      summary: `Updated product "${updatedProduct.name}"`,
+      details: { name: updatedProduct.name, slug: updatedProduct.slug, updatedFields: Object.keys(body || {}) },
+    });
+
     return NextResponse.json(updatedProduct);
   } catch (error) {
     console.error('Error updating product:', error);
@@ -458,6 +468,15 @@ export async function DELETE(
     } catch (revalidateError) {
       console.error('Failed to revalidate product tags:', revalidateError);
     }
+
+    await logStaffActivity(session, {
+      action: ACTIONS.DELETE_PRODUCT,
+      resource: 'Product',
+      resourceId: String(existingProduct._id),
+      method: 'DELETE',
+      summary: `Deleted product "${existingProduct.name}"`,
+      details: { name: existingProduct.name, slug: existingProduct.slug, sku: existingProduct.sku },
+    });
 
     return NextResponse.json({ message: 'Product deleted successfully' });
   } catch (error) {

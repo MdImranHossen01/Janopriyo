@@ -3,6 +3,7 @@ import { revalidateTag, revalidatePath } from 'next/cache';
 import connectToDatabase from '@/lib/db';
 import Category from '@/models/Category';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import { purgePathsForOrigins, getMotherOrigins } from '@/lib/cloudflareCache';
 
 // GET all categories
@@ -59,6 +60,15 @@ export async function POST(req: NextRequest) {
     revalidatePath('/');
     revalidatePath('/shop', 'page');
     await purgePathsForOrigins(getMotherOrigins(), ['/', '/shop']).catch(() => {});
+
+    await logStaffActivity(session, {
+      action: ACTIONS.CREATE_CATEGORY,
+      resource: 'Category',
+      resourceId: String(newCategory._id),
+      method: 'POST',
+      summary: `Created category "${newCategory.name}"`,
+      details: { name: newCategory.name, slug: newCategory.slug },
+    });
 
     return NextResponse.json(newCategory, { status: 201 });
   } catch (error) {

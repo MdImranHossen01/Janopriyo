@@ -1,9 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildClearCookieHeaders, requestIsHttps } from '@/lib/clear-auth-cookies';
+import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 
 export const dynamic = 'force-dynamic';
 
-function logout(req: NextRequest) {
+async function logout(req: NextRequest) {
+  try {
+    const session = await auth();
+    if (session?.user) {
+      await logStaffActivity(session, {
+        action: ACTIONS.LOGOUT,
+        resource: 'Auth',
+        method: 'AUTH',
+        summary: 'Logged out of admin panel',
+      });
+    }
+  } catch (err) {
+    console.error('[Logout ActivityLog Error]:', err);
+  }
+
   const response = NextResponse.json({ success: true });
   const host = req.headers.get('x-forwarded-host') || req.headers.get('host') || req.nextUrl.hostname;
   const isHttps = requestIsHttps(req.headers, req.nextUrl);

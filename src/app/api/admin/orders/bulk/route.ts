@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/db';
 import Order from '@/models/Order';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 
 const ALLOWED_ORDER_STATUSES = ['Order Placed', 'Confirmed', 'Paid', 'Hold', 'Ready for Delivery', 'Released for Delivery', 'Cancelled', 'Delivered'];
 const ALLOWED_PAYMENT_STATUSES = ['Pending', 'Paid', 'Failed'];
@@ -222,6 +223,14 @@ export async function PATCH(req: NextRequest) {
         }
       }
 
+      await logStaffActivity(session, {
+        action: ACTIONS.BULK_ORDER,
+        resource: 'Order',
+        method: 'PATCH',
+        summary: `Bulk updated ${modifiedCount} order(s)${status ? ` → status: ${status}` : ''}${paymentStatus ? ` → payment: ${paymentStatus}` : ''}`,
+        details: { count: modifiedCount, ids, status, paymentStatus },
+      });
+
       return NextResponse.json({
         message: `${modifiedCount} orders updated successfully`,
         count: modifiedCount,
@@ -317,6 +326,14 @@ export async function DELETE(req: NextRequest) {
         console.error('[Ledger] Error cleaning bulk order ledger transactions:', ledgerErr);
       }
     }
+
+    await logStaffActivity(session, {
+      action: ACTIONS.DELETE_ORDER,
+      resource: 'Order',
+      method: 'DELETE',
+      summary: `Bulk deleted ${result.modifiedCount} order(s)`,
+      details: { count: result.modifiedCount, ids },
+    });
 
     return NextResponse.json({
       message: `${result.modifiedCount} orders soft-deleted successfully`,

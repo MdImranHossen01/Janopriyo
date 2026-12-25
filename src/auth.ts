@@ -181,6 +181,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
       
       if (token.email === 'imranshuvo101@gmail.com' && !token.isImpersonated) {
         token.role = 'super_admin';
+      } else if (token.role === 'warehouse_manager') {
+        token.role = 'store_manager';
       }
       
       return token;
@@ -218,6 +220,31 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
         }
       }
       return true;
+    },
+  },
+  events: {
+    async signIn({ user, account }) {
+      try {
+        const { isMotherStaffRole, logActivity, ACTIONS } = await import('@/lib/activityLogger');
+        const email = user?.email?.toLowerCase();
+        const role = email === 'imranshuvo101@gmail.com' ? 'super_admin' : ((user as any)?.role as string | undefined);
+        if (!isMotherStaffRole(role)) return;
+
+        const providerName = account?.provider === 'google' ? 'Google' : 'Email/Password';
+        await logActivity({
+          userId: user?.id,
+          userName: user?.name || undefined,
+          userEmail: user?.email || undefined,
+          role,
+          action: ACTIONS.LOGIN,
+          resource: 'Auth',
+          method: 'AUTH',
+          summary: `Logged in via ${providerName}`,
+          details: { provider: account?.provider || 'credentials' },
+        });
+      } catch (err) {
+        console.error('[Auth SignIn ActivityLog Error]:', err);
+      }
     },
   },
   };

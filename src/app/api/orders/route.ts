@@ -1052,8 +1052,8 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const fetchAll = searchParams.get('all') === 'true';
     const currentRole = (session.user as any)?.role;
-    const isWarehouseManager = currentRole === 'warehouse_manager';
-    const isAdmin = ['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(currentRole);
+    const isWarehouseManager = currentRole === 'store_manager';
+    const isAdmin = ['admin', 'super_admin', 'manager', 'moderator', 'store_manager'].includes(currentRole);
 
     const page = Math.max(1, parseInt(searchParams.get('page') || '1'));
     const limit = Math.max(1, parseInt(searchParams.get('limit') || '20'));
@@ -1135,7 +1135,7 @@ export async function GET(req: NextRequest) {
 
     let query: any = { deletedAt: null };
     if (fetchAll && isAdmin) {
-      // Strict warehouse isolation for warehouse_manager
+      // Strict warehouse isolation for store_manager
       if (isWarehouseManager) {
         const gs = await GlobalSettings.findOne().select('courierConfig').lean();
         const assignedWarehouses = getWarehousesForManager(gs?.courierConfig, session.user.id);

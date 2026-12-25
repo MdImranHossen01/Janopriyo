@@ -2102,7 +2102,7 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
                     ))}
                   </select>
                   <p className="text-[11px] text-muted-foreground">
-                    Orders for this product will automatically route to this warehouse &amp; its assigned Warehouse Manager.
+                    Orders for this product will automatically route to this warehouse &amp; its assigned Store Manager.
                   </p>
                 </div>
               )}

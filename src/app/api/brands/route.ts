@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Brand from '@/models/Brand';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import { purgeCloudflareCache } from '@/lib/cloudflareCache';
 
 // GET all brands
@@ -62,6 +63,15 @@ export async function POST(req: NextRequest) {
     });
 
     await purgeCloudflareCache().catch(() => {});
+    await logStaffActivity(session, {
+      action: ACTIONS.CREATE_BRAND,
+      resource: 'Brand',
+      resourceId: String(brand._id),
+      method: 'POST',
+      summary: `Created brand "${brand.name}"`,
+      details: { name: brand.name, slug: brand.slug },
+    });
+
     return NextResponse.json(brand, { status: 201 });
   } catch (error: any) {
     console.error('Error creating brand:', error);

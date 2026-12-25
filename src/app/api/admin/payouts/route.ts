@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import dbConnect from '@/lib/db';
 import ResellerWalletTransaction from '@/models/ResellerWalletTransaction';
 import Reseller from '@/models/Reseller';
@@ -230,6 +231,15 @@ export async function PATCH(request: NextRequest) {
       } catch (payoutNotifErr) {
         console.error('[Payout Reseller Notification Error]', payoutNotifErr);
       }
+
+      await logStaffActivity(session, {
+        action: ACTIONS.RELEASE_PAYOUT,
+        resource: 'Payout',
+        resourceId: String(transaction._id),
+        method: 'PATCH',
+        summary: `${action === 'approve' ? 'Approved' : 'Rejected'} reseller payout of ৳${Math.abs(transaction.amount || 0)}`,
+        details: { action, amount: Math.abs(transaction.amount || 0), payoutReference },
+      });
 
       return NextResponse.json({ success: true, message: 'Payout updated successfully' });
     } catch (innerError) {

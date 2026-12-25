@@ -11,6 +11,7 @@ import Coupon from '@/models/Coupon';
 import Reseller from '@/models/Reseller';
 import ResellerOrder from '@/models/ResellerOrder';
 import { auth } from '@/auth';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import { getWarehousesForManager } from '@/lib/steadfastAccounts';
 // GET single order details
 export async function GET(
@@ -180,10 +181,10 @@ export async function GET(
       } catch (e) {}
     }
 
-    // Authorization: Must be an admin OR warehouse_manager (for own warehouse) OR the owner of the order OR it is a guest order
+    // Authorization: Must be an admin OR store_manager (for own warehouse) OR the owner of the order OR it is a guest order
     const currentRole = (session?.user as any)?.role;
-    const isWarehouseManager = currentRole === 'warehouse_manager';
-    const isAdmin = session?.user && ['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(currentRole);
+    const isWarehouseManager = currentRole === 'store_manager';
+    const isAdmin = session?.user && ['admin', 'super_admin', 'manager', 'moderator', 'store_manager'].includes(currentRole);
     const isOwner = session?.user && order.user?._id?.toString() === (session.user as any).id;
     const isGuestOrder = !order.user;
 
@@ -295,11 +296,11 @@ export async function PATCH(
     const { slug } = await params;
     const session = await auth();
     const patchRole = (session?.user as any)?.role;
-    if (!session || !session.user || !(['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(patchRole))) {
+    if (!session || !session.user || !(['admin', 'super_admin', 'manager', 'moderator', 'store_manager'].includes(patchRole))) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
     }
 
-    if (patchRole === 'warehouse_manager') {
+    if (patchRole === 'store_manager') {
       await connectToDatabase();
       const targetOrder = await Order.findById(slug).select('warehouseId shippingDetails.courierAccountId').lean();
       if (!targetOrder) {
@@ -689,6 +690,22 @@ export async function PATCH(
       }
 
       const responseOrder = updatedOrder?.toObject ? updatedOrder.toObject() : updatedOrder;
+
+      await logStaffActivity(session, {
+        action: body.status ? ACTIONS.UPDATE_ORDER_STATUS : ACTIONS.UPDATE_ORDER,
+        resource: 'Order',
+        resourceId: String(responseOrder?._id || slug),
+        method: 'PATCH',
+        summary: `Updated Order #${responseOrder?.shortId || String(slug).slice(-8).toUpperCase()}${body.status ? ` → ${body.status}` : ''}${body.paymentStatus ? ` (Payment: ${body.paymentStatus})` : ''}`,
+        details: {
+          shortId: responseOrder?.shortId,
+          status: body.status,
+          paymentStatus: body.paymentStatus,
+          warehouseId: body.warehouseId,
+          updatedFields: Object.keys(body || {}),
+        },
+      });
+
       return NextResponse.json({
         ...responseOrder,
         ...(purchaseCapiSent && {
@@ -723,11 +740,11 @@ export async function DELETE(
     const { slug } = await params;
     const session = await auth();
     const patchRole = (session?.user as any)?.role;
-    if (!session || !session.user || !(['admin', 'super_admin', 'manager', 'moderator', 'warehouse_manager'].includes(patchRole))) {
+    if (!session || !session.user || !(['admin', 'super_admin', 'manager', 'moderator', 'store_manager'].includes(patchRole))) {
       return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
     }
 
-    if (patchRole === 'warehouse_manager') {
+    if (patchRole === 'store_manager') {
       await connectToDatabase();
       const targetOrder = await Order.findById(slug).select('warehouseId shippingDetails.courierAccountId').lean();
       if (!targetOrder) {
@@ -808,6 +825,15 @@ export async function DELETE(
         console.error('[Ledger] Error cleaning unpaid order ledger transactions on delete:', ledgerErr);
       }
     }
+
+    await logStaffActivity(session, {
+      action: ACTIONS.DELETE_ORDER,
+      resource: 'Order',
+      resourceId: String(order._id),
+      method: 'DELETE',
+      summary: `Deleted Order #${order.shortId || slug.slice(-8).toUpperCase()} (৳${order.totalAmount || 0})`,
+      details: { shortId: order.shortId, totalAmount: order.totalAmount, status: order.status },
+    });
 
     return NextResponse.json({ message: 'Order deleted successfully' });
   } catch (error) {

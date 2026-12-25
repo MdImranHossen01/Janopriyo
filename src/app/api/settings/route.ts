@@ -7,6 +7,7 @@ import { encrypt } from '@/lib/encryption';
 import { purgeCloudflareCache } from '@/lib/cloudflareCache';
 import { sanitizePublicSettings } from '@/lib/data-fetching';
 import { clearGoogleAuthCache } from '@/lib/googleAuthConfig';
+import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 
 // Helper to return settings without masking sensitive data or fallback to environment variables
 const getMaskedSettings = (raw: any, masked: any) => ({
@@ -130,10 +131,10 @@ export async function GET() {
 
     if (!isSuperAdmin) {
       const publicData: any = sanitizePublicSettings(fullSettings);
-      if (['admin', 'manager', 'moderator', 'warehouse_manager'].includes(role)) {
+      if (['admin', 'manager', 'moderator', 'store_manager'].includes(role)) {
         const { getWarehouses, getWarehousesForManager } = await import('@/lib/steadfastAccounts');
         const visibleAccounts =
-          role === 'warehouse_manager'
+          role === 'store_manager'
             ? getWarehousesForManager(rawSettings?.courierConfig, session?.user?.id)
             : getWarehouses(rawSettings?.courierConfig);
         const hasAnySteadfast = visibleAccounts.some((a) => Boolean(a.apiKey && a.secretKey));
@@ -381,7 +382,7 @@ export async function POST(req: NextRequest) {
           );
         }
         const clearFilter: Record<string, any> = {
-          role: { $ne: 'warehouse_manager' },
+          role: { $ne: 'store_manager' },
           isWarehouseManager: true,
         };
         if (assignedIds.length > 0) {
@@ -406,6 +407,15 @@ export async function POST(req: NextRequest) {
     // Mask sensitive response data for the return
     const updatedRaw = settings.toObject({ getters: false });
     const updatedMasked = settings.toObject({ getters: true });
+
+    const changedKeys = Object.keys(allowedBody);
+    await logStaffActivity(session, {
+      action: changedKeys.includes('uiTemplates') ? ACTIONS.UPDATE_SYSTEM_DESIGN : ACTIONS.UPDATE_SETTINGS,
+      resource: 'Settings',
+      method: 'POST',
+      summary: `Updated settings (${changedKeys.slice(0, 5).join(', ')}${changedKeys.length > 5 ? ` +${changedKeys.length - 5} more` : ''})`,
+      details: { changedKeys },
+    });
 
     return NextResponse.json(getMaskedSettings(updatedRaw, updatedMasked), { status: 200 });
   } catch (error: any) {
