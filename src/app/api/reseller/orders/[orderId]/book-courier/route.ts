@@ -189,19 +189,12 @@ export async function POST(
     let pStoreId = body.store_id || (r?.courierConfig?.pathao?.storeId ? Number(r.courierConfig.pathao.storeId) : undefined);
 
     const pApiToken = pathao?.apiToken;
-    const pClientId = pathao?.clientId;
-    const pClientSecret = pathao?.clientSecret;
-    const hasPathaoCreds = Boolean(pApiToken || (pClientId && pClientSecret));
 
     // Auto-discover or create Pathao store if missing for this reseller
-    if (targetCourier === 'pathao' && !pStoreId && r?.pickupAddress?.address && r?.pickupAddress?.phone && hasPathaoCreds) {
+    if (targetCourier === 'pathao' && !pStoreId && r?.pickupAddress?.address && r?.pickupAddress?.phone && pApiToken) {
       try {
         const autoProvider = new PathaoProvider({
           apiToken: pApiToken,
-          clientId: pClientId,
-          clientSecret: pClientSecret,
-          username: pathao?.username,
-          password: pathao?.password,
           isSandbox: pathao?.isSandbox,
         });
         const autoStore = await autoProvider.findOrCreateStoreForReseller({
@@ -268,9 +261,9 @@ export async function POST(
       // Extra fields for Pathao/RedX
       store_id: targetCourier === 'redx' ? (redxStoreId ? String(redxStoreId) : undefined) : (pStoreId ? String(pStoreId) : undefined),
       pickup_store_id: redxStoreId,
-      city_id: body.city_id || (pApiToken ? undefined : 1),
-      zone_id: body.zone_id || (pApiToken ? undefined : 1),
-      area_id: body.area_id || (pApiToken ? undefined : 1),
+      city_id: body.city_id || undefined,
+      zone_id: body.zone_id || undefined,
+      area_id: body.area_id || undefined,
       item_weight: Number(body.item_weight || body.weight) > 0 ? Number(body.item_weight || body.weight) : computeResellerOrderWeight(resellerOrder.items),
     };
 
@@ -288,17 +281,13 @@ export async function POST(
       provider = new SteadfastProvider(sApiKey, sSecretKey);
       courierName = 'Steadfast';
     } else if (targetCourier === 'pathao') {
-      if (!hasPathaoCreds) {
+      if (!pApiToken) {
         await Order.updateOne({ _id: order._id }, { $unset: { 'shippingDetails.courierStatus': '' } });
-        return NextResponse.json({ message: 'Pathao API credentials are not configured in settings.' }, { status: 400 });
+        return NextResponse.json({ message: 'Pathao API V2.0 Token is not configured in settings.' }, { status: 400 });
       }
       provider = new PathaoProvider({
         apiToken: pApiToken,
-        clientId: pClientId,
-        clientSecret: pClientSecret,
         storeId: String(pStoreId || ''),
-        username: pathao?.username,
-        password: pathao?.password,
         isSandbox: pathao?.isSandbox,
       });
       courierName = 'Pathao';

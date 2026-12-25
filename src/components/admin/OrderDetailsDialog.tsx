@@ -108,7 +108,7 @@ export default function OrderDetailsDialog({
   const steadfastAccounts = getSteadfastAccounts(settings?.courierConfig);
   const warehouses = getWarehouses(settings?.courierConfig);
   const isSteadfastConfigured = steadfastAccounts.length > 0;
-  const isPathaoConfigured = Boolean(settings?.courierConfig?.pathao?.apiToken || (settings?.courierConfig?.pathao?.clientId && settings?.courierConfig?.pathao?.clientSecret));
+  const isPathaoConfigured = Boolean(settings?.courierConfig?.pathao?.apiToken);
   const isRedxConfigured = Boolean(settings?.courierConfig?.redx?.apiKey || warehouses.some((w) => w.redxApiKey));
   const hasAnyCourier = isSteadfastConfigured || isPathaoConfigured || isRedxConfigured;
 

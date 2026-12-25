@@ -65,17 +65,13 @@ async function handleSyncCourierStatus(req: NextRequest) {
     const steadfastAccounts = getSteadfastAccounts(settingsDoc.courierConfig);
     const isSteadfastConfigured = steadfastAccounts.length > 0;
 
-    // Pathao credentials (supports API V2.0 apiToken or V1.0 clientId+clientSecret)
+    // Pathao credentials (API V2.0)
     const pathaoConfigData = settingsDoc.courierConfig?.pathao;
-    const isPathaoConfigured = Boolean(pathaoConfigData?.apiToken || (pathaoConfigData?.clientId && pathaoConfigData?.clientSecret));
+    const isPathaoConfigured = Boolean(pathaoConfigData?.apiToken);
     const pathaoProvider = isPathaoConfigured
       ? new PathaoProvider({
-          apiToken: pathaoConfigData?.apiToken,
-          clientId: pathaoConfigData?.clientId,
-          clientSecret: pathaoConfigData?.clientSecret,
+          apiToken: pathaoConfigData!.apiToken!,
           storeId: pathaoConfigData?.storeId,
-          username: pathaoConfigData?.username,
-          password: pathaoConfigData?.password,
           isSandbox: pathaoConfigData?.isSandbox,
         })
       : null;

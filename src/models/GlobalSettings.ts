@@ -54,11 +54,7 @@ export interface IGlobalSettings extends Document {
     }[];
     pathao?: {
       apiToken?: string;
-      clientId?: string;
-      clientSecret?: string;
       storeId?: string;
-      username?: string;
-      password?: string;
       isSandbox?: boolean;
     };
     redx?: {

@@ -95,8 +95,6 @@ const settingsSchema = z.object({
     }).nullable().optional(),
     pathao: z.object({
       apiToken: z.string().nullish().transform(val => val ?? ''),
-      clientId: z.string().nullish().transform(val => val ?? ''),
-      clientSecret: z.string().nullish().transform(val => val ?? ''),
       storeId: z.string().nullish().transform(val => val ?? ''),
     }).nullable().optional(),
     redx: z.object({
@@ -165,7 +163,7 @@ export default function SettingsPage() {
       courierConfig: {
         activeProvider: 'none',
         steadfast: { apiKey: '', secretKey: '' },
-        pathao: { clientId: '', clientSecret: '', storeId: '' },
+        pathao: { apiToken: '', storeId: '' },
         redx: { apiKey: '' },
       },
       facebookDomainVerification: '',
@@ -259,8 +257,6 @@ export default function SettingsPage() {
                   },
                   pathao: {
                     apiToken: result.data.courierConfig?.pathao?.apiToken || '',
-                    clientId: result.data.courierConfig?.pathao?.clientId || '',
-                    clientSecret: result.data.courierConfig?.pathao?.clientSecret || '',
                     storeId: result.data.courierConfig?.pathao?.storeId || '',
                   },
                   redx: {

@@ -22,22 +22,12 @@ function timingSafeEquals(a: string, b: string): boolean {
  */
 export async function POST(req: NextRequest) {
   try {
-    await connectToDatabase();
-
-    const settings = await GlobalSettings.findOne().select('courierConfig').lean() as any;
-    const expectedSecret = String(settings?.courierConfig?.pathaoWebhookSecret || '').trim();
-
-    const incomingSig =
-      req.headers.get('x-pathao-signature') ||
-      req.headers.get('X-PATHAO-Signature') ||
-      '';
-
     const payload = await req.json().catch(() => null);
     if (!payload || typeof payload !== 'object') {
       return NextResponse.json({ status: 'error', message: 'Invalid JSON payload.' }, { status: 400 });
     }
 
-    // Pathao webhook integration verification handshake
+    // Pathao webhook integration verification handshake (respond immediately without DB overhead)
     // Pathao requires HTTP 202 + exact header X-Pathao-Merchant-Webhook-Integration-Secret: f3992ecc-59da-4cbe-a049-a13da2018d51
     const eventName = String(payload.event || '').toLowerCase().trim();
     if (eventName === 'webhook_integration') {
@@ -51,6 +41,16 @@ export async function POST(req: NextRequest) {
         }
       );
     }
+
+    await connectToDatabase();
+
+    const settings = await GlobalSettings.findOne().select('courierConfig').lean() as any;
+    const expectedSecret = String(settings?.courierConfig?.pathaoWebhookSecret || '').trim();
+
+    const incomingSig =
+      req.headers.get('x-pathao-signature') ||
+      req.headers.get('X-PATHAO-Signature') ||
+      '';
 
     // Authenticate normal webhook events if secret is configured
     if (expectedSecret) {
@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const normalized = rawStatus.toLowerCase();
+    const normalized = rawStatus.toLowerCase().replace(/[-_]/g, ' ').trim();
     const existingShipping = order.shippingDetails || ({} as any);
     order.shippingDetails = {
       ...existingShipping,
@@ -112,7 +112,6 @@ export async function POST(req: NextRequest) {
     if (
       normalized === 'delivered' ||
       normalized === 'order.delivered' ||
-      normalized.includes('partial_deliver') ||
       normalized.includes('partial deliver')
     ) {
       order.status = 'Delivered';
@@ -121,7 +120,8 @@ export async function POST(req: NextRequest) {
       }
     } else if (
       normalized.includes('cancel') ||
-      normalized.includes('return')
+      normalized.includes('return') ||
+      normalized.includes('failed')
     ) {
       if (order.status !== 'Delivered') {
         order.status = 'Cancelled';

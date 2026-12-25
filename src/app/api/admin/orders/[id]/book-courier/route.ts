@@ -93,7 +93,7 @@ export async function POST(
     }
     const resolvedSteadfast = resolveSteadfastAccount(settings.courierConfig, targetAccountId);
     const resolvedWarehouse = resolveWarehouse(settings.courierConfig, targetAccountId);
-    const isPathaoConfigured = Boolean(pathao?.apiToken || (pathao?.clientId && pathao?.clientSecret));
+    const isPathaoConfigured = Boolean(pathao?.apiToken);
     const isRedxAvailable = hasAnyRedxConfig(settings.courierConfig);
     const requestedProvider = body.provider || body.courier || (resolvedSteadfast ? 'steadfast' : isPathaoConfigured ? 'pathao' : isRedxAvailable ? 'redx' : 'none');
 
@@ -143,9 +143,9 @@ export async function POST(
       note: (body.note ? `${body.note}${pickupNote}` : `Order #${order.shortId || order._id.toString().slice(-8).toUpperCase()} - ${order.paymentMethod || "N/A"}${pickupNote}`).slice(0, 160),
       // Extra fields for Pathao/RedX
       store_id: orderStoreId || pathao?.storeId,
-      city_id: body.city_id || (pathao?.apiToken ? undefined : 1),
-      zone_id: body.zone_id || (pathao?.apiToken ? undefined : 1),
-      area_id: body.area_id,
+      city_id: body.city_id || undefined,
+      zone_id: body.zone_id || undefined,
+      area_id: body.area_id || undefined,
       item_weight: body.weight || 0.5,
       item_quantity: (order.items || []).reduce((acc: number, i: any) => acc + (i.quantity || 1), 0) || 1,
     };
@@ -159,17 +159,13 @@ export async function POST(
       courierAccountId = resolvedSteadfast.id;
       courierAccountName = resolvedSteadfast.name;
     } else if (requestedProvider === 'pathao') {
-      if (!isPathaoConfigured) {
-        return NextResponse.json({ message: 'Pathao API credentials (V2.0 API Token or V1.0 Client ID & Secret) are missing in Settings > Courier.' }, { status: 400 });
+      if (!pathao?.apiToken) {
+        return NextResponse.json({ message: 'Pathao API V2.0 Token is missing in Settings > Courier.' }, { status: 400 });
       }
       provider = new PathaoProvider({
-        apiToken: pathao?.apiToken,
-        clientId: pathao?.clientId,
-        clientSecret: pathao?.clientSecret,
-        storeId: orderStoreId || pathao?.storeId,
-        username: pathao?.username,
-        password: pathao?.password,
-        isSandbox: pathao?.isSandbox,
+        apiToken: pathao.apiToken,
+        storeId: orderStoreId || pathao.storeId,
+        isSandbox: pathao.isSandbox,
       });
       courierName = 'Pathao';
       courierAccountId = resolvedWarehouse?.id;

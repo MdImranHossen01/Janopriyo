@@ -1,126 +1,35 @@
 import { ShippingOrderData, ShippingOrderResponse, ShippingProvider } from '../index';
 
 export interface PathaoConfig {
-  apiToken?: string;
-  clientId?: string;
-  clientSecret?: string;
+  apiToken: string;
   storeId?: string;
-  username?: string;
-  password?: string;
   isSandbox?: boolean;
 }
 
 export class PathaoProvider implements ShippingProvider {
-  private apiToken?: string;
-  private isV2: boolean;
-  private apiPrefix: string;
-  private clientId: string;
-  private clientSecret: string;
+  private apiToken: string;
   private storeId: string;
-  private username?: string;
-  private password?: string;
   private baseUrl: string;
-  private accessToken: string | null = null;
-  private accessTokenExpiry: number | null = null;
 
-  constructor(
-    clientIdOrConfig: string | PathaoConfig,
-    clientSecret?: string,
-    storeId?: string,
-    username?: string,
-    password?: string,
-    isSandbox?: boolean
-  ) {
-    if (typeof clientIdOrConfig === 'object') {
-      this.apiToken = clientIdOrConfig.apiToken?.trim() || undefined;
-      this.isV2 = Boolean(this.apiToken);
-      this.apiPrefix = this.isV2 ? '/v2' : '/aladdin/api/v1';
-      this.clientId = clientIdOrConfig.clientId || '';
-      this.clientSecret = clientIdOrConfig.clientSecret || '';
-      this.storeId = clientIdOrConfig.storeId || '';
-      this.username = clientIdOrConfig.username;
-      this.password = clientIdOrConfig.password;
-      if (this.isV2) {
-        this.baseUrl = clientIdOrConfig.isSandbox
-          ? 'https://courier-api-sandbox.pathao.com'
-          : 'https://courier-api.pathao.com';
-      } else {
-        this.baseUrl = clientIdOrConfig.isSandbox
-          ? 'https://courier-api-sandbox.pathao.com'
-          : 'https://api-hermes.pathao.com';
-      }
-    } else {
-      this.apiToken = undefined;
-      this.isV2 = false;
-      this.apiPrefix = '/aladdin/api/v1';
-      this.clientId = clientIdOrConfig;
-      this.clientSecret = clientSecret || '';
-      this.storeId = storeId || '';
-      this.username = username;
-      this.password = password;
-      this.baseUrl = isSandbox
-        ? 'https://courier-api-sandbox.pathao.com'
-        : 'https://api-hermes.pathao.com';
-    }
+  constructor(config: PathaoConfig) {
+    this.apiToken = (config.apiToken || '').trim();
+    this.storeId = config.storeId || '';
+    this.baseUrl = config.isSandbox
+      ? 'https://courier-api-sandbox.pathao.com'
+      : 'https://courier-api.pathao.com';
   }
 
   public async getAccessToken(): Promise<string> {
-    // Pathao API V2.0 uses a direct Bearer api_token (no /issue-token exchange required)
-    if (this.isV2 && this.apiToken) {
-      return this.apiToken;
+    if (!this.apiToken) {
+      throw new Error('Pathao API V2.0 token is not configured.');
     }
-
-    if (this.accessToken && this.accessTokenExpiry && this.accessTokenExpiry > Date.now()) {
-      return this.accessToken;
-    }
-
-    const payload: Record<string, any> = {
-      client_id: this.clientId,
-      client_secret: this.clientSecret,
-    };
-
-    if (this.username && this.password) {
-      payload.username = this.username;
-      payload.password = this.password;
-      payload.grant_type = 'password';
-    } else {
-      payload.grant_type = 'client_credentials';
-    }
-
-    const response = await fetch(`${this.baseUrl}/aladdin/api/v1/issue-token`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      let errorMsg = `Pathao token issuance failed (${response.status})`;
-      try {
-        const parsed = JSON.parse(errorText);
-        errorMsg = parsed.message || parsed.error_description || parsed.error || errorMsg;
-      } catch {}
-      throw new Error(errorMsg);
-    }
-
-    const result = await response.json();
-    if (result.access_token) {
-      this.accessToken = result.access_token;
-      const expiresIn = result.expires_in || 3600;
-      this.accessTokenExpiry = Date.now() + (expiresIn * 1000) - 60000;
-      return result.access_token;
-    }
-
-    throw new Error(result.message || result.error || 'Failed to obtain Pathao access token');
+    return this.apiToken;
   }
 
   async getStores(): Promise<any[]> {
     try {
       const token = await this.getAccessToken();
-      const res = await fetch(`${this.baseUrl}${this.apiPrefix}/stores`, {
+      const res = await fetch(`${this.baseUrl}/v2/stores`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Accept': 'application/json',
@@ -138,10 +47,7 @@ export class PathaoProvider implements ShippingProvider {
   async getCities(): Promise<any[]> {
     try {
       const token = await this.getAccessToken();
-      const citiesUrl = this.isV2
-        ? `${this.baseUrl}/v2/city-list`
-        : `${this.baseUrl}/aladdin/api/v1/countries/1/city-list`;
-      const res = await fetch(citiesUrl, {
+      const res = await fetch(`${this.baseUrl}/v2/city-list`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Accept': 'application/json',
@@ -159,7 +65,7 @@ export class PathaoProvider implements ShippingProvider {
   async getZones(cityId: number | string): Promise<any[]> {
     try {
       const token = await this.getAccessToken();
-      const res = await fetch(`${this.baseUrl}${this.apiPrefix}/cities/${cityId}/zone-list`, {
+      const res = await fetch(`${this.baseUrl}/v2/cities/${cityId}/zone-list`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Accept': 'application/json',
@@ -177,7 +83,7 @@ export class PathaoProvider implements ShippingProvider {
   async getAreas(zoneId: number | string): Promise<any[]> {
     try {
       const token = await this.getAccessToken();
-      const res = await fetch(`${this.baseUrl}${this.apiPrefix}/zones/${zoneId}/area-list`, {
+      const res = await fetch(`${this.baseUrl}/v2/zones/${zoneId}/area-list`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Accept': 'application/json',
@@ -204,7 +110,7 @@ export class PathaoProvider implements ShippingProvider {
   }): Promise<{ success: boolean; message?: string; storeId?: number; raw?: any }> {
     try {
       const token = await this.getAccessToken();
-      const res = await fetch(`${this.baseUrl}${this.apiPrefix}/stores`, {
+      const res = await fetch(`${this.baseUrl}/v2/stores`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -379,26 +285,17 @@ export class PathaoProvider implements ShippingProvider {
       };
 
       // In Pathao API V2.0, recipient_city/zone/area are optional and auto-populated from recipient_address.
-      // Only send them when explicitly provided (> 0). For V1.0, keep the Dhaka (1, 1) fallback.
-      if (this.isV2) {
-        if (data.city_id && Number(data.city_id) > 0) {
-          payload.recipient_city = Number(data.city_id);
-        }
-        if (data.zone_id && Number(data.zone_id) > 0) {
-          payload.recipient_zone = Number(data.zone_id);
-        }
-        if (data.area_id && Number(data.area_id) > 0) {
-          payload.recipient_area = Number(data.area_id);
-        }
-      } else {
-        payload.recipient_city = Number(data.city_id) || 1;
-        payload.recipient_zone = Number(data.zone_id) || 1;
-        if (data.area_id && Number(data.area_id) > 0) {
-          payload.recipient_area = Number(data.area_id);
-        }
+      if (data.city_id && Number(data.city_id) > 0) {
+        payload.recipient_city = Number(data.city_id);
+      }
+      if (data.zone_id && Number(data.zone_id) > 0) {
+        payload.recipient_zone = Number(data.zone_id);
+      }
+      if (data.area_id && Number(data.area_id) > 0) {
+        payload.recipient_area = Number(data.area_id);
       }
 
-      const response = await fetch(`${this.baseUrl}${this.apiPrefix}/orders`, {
+      const response = await fetch(`${this.baseUrl}/v2/orders`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -456,7 +353,7 @@ export class PathaoProvider implements ShippingProvider {
   async getOrderStatus(consignmentId: string): Promise<any> {
     try {
       const token = await this.getAccessToken();
-      const response = await fetch(`${this.baseUrl}${this.apiPrefix}/orders/${encodeURIComponent(consignmentId)}/info`, {
+      const response = await fetch(`${this.baseUrl}/v2/orders/${encodeURIComponent(consignmentId)}/info`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,

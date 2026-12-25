@@ -126,11 +126,11 @@ export async function GET() {
 
     const session = await auth();
     const role = (session?.user as any)?.role;
-    const isAdmin = ['admin', 'super_admin'].includes(role);
+    const isSuperAdmin = role === 'super_admin';
 
-    if (!isAdmin) {
+    if (!isSuperAdmin) {
       const publicData: any = sanitizePublicSettings(fullSettings);
-      if (['manager', 'moderator', 'warehouse_manager'].includes(role)) {
+      if (['admin', 'manager', 'moderator', 'warehouse_manager'].includes(role)) {
         const { getWarehouses, getWarehousesForManager } = await import('@/lib/steadfastAccounts');
         const visibleAccounts =
           role === 'warehouse_manager'
@@ -152,11 +152,9 @@ export async function GET() {
             redxPickupStoreId: a.redxPickupStoreId || '',
             redxApiKey: a.redxApiKey ? 'configured' : '',
           })),
-          pathao: (rawSettings?.courierConfig?.pathao?.apiToken || (rawSettings?.courierConfig?.pathao?.clientId && rawSettings?.courierConfig?.pathao?.clientSecret))
+          pathao: rawSettings?.courierConfig?.pathao?.apiToken
             ? {
-                apiToken: rawSettings?.courierConfig?.pathao?.apiToken ? 'configured' : '',
-                clientId: rawSettings?.courierConfig?.pathao?.clientId ? 'configured' : '',
-                clientSecret: rawSettings?.courierConfig?.pathao?.clientSecret ? 'configured' : '',
+                apiToken: 'configured',
                 storeId: rawSettings?.courierConfig?.pathao?.storeId || '',
               }
             : null,
@@ -168,11 +166,6 @@ export async function GET() {
       return NextResponse.json(publicData);
     }
 
-    if (role !== 'super_admin') {
-      const { googleAuthConfig: _omit, ...adminSafeSettings } = fullSettings;
-      return NextResponse.json(adminSafeSettings);
-    }
-
     return NextResponse.json(fullSettings);
   } catch (error) {
     console.error('Error fetching settings:', error);
@@ -180,13 +173,13 @@ export async function GET() {
   }
 }
 
-// POST create or update global settings (Admin only)
+// POST create or update global settings (Super Admin only)
 export async function POST(req: NextRequest) {
   try {
     const session = await auth();
 
-    if (!session || !session.user || !(['admin', 'super_admin'].includes((session.user as any)?.role))) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    if (!session || !session.user || (session.user as any)?.role !== 'super_admin') {
+      return NextResponse.json({ message: 'Unauthorized: Super Admin access required' }, { status: 403 });
     }
 
     let body;

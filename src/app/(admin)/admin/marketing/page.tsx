@@ -114,11 +114,7 @@ const marketingSettingsSchema = z.object({
     })).optional().default([]),
     pathao: z.object({
       apiToken: z.string().nullish().transform(val => val ?? ''),
-      clientId: z.string().nullish().transform(val => val ?? ''),
-      clientSecret: z.string().nullish().transform(val => val ?? ''),
       storeId: z.string().nullish().transform(val => val ?? ''),
-      username: z.string().nullish().transform(val => val ?? ''),
-      password: z.string().nullish().transform(val => val ?? ''),
       isSandbox: z.boolean().default(false),
     }).nullable().optional(),
     redx: z.object({
@@ -253,7 +249,7 @@ export default function MarketingSettingsPage() {
         activeProvider: 'steadfast',
         steadfast: { apiKey: '', secretKey: '' },
         steadfastAccounts: [],
-        pathao: { apiToken: '', clientId: '', clientSecret: '', storeId: '', username: '', password: '', isSandbox: false },
+        pathao: { apiToken: '', storeId: '', isSandbox: false },
         redx: { apiKey: '', isSandbox: false },
         bdCourier: { apiKey: '' },
       },
@@ -366,11 +362,7 @@ export default function MarketingSettingsPage() {
                   })(),
                   pathao: {
                     apiToken: result.data.courierConfig?.pathao?.apiToken || '',
-                    clientId: result.data.courierConfig?.pathao?.clientId || '',
-                    clientSecret: result.data.courierConfig?.pathao?.clientSecret || '',
                     storeId: result.data.courierConfig?.pathao?.storeId || '',
-                    username: result.data.courierConfig?.pathao?.username || '',
-                    password: result.data.courierConfig?.pathao?.password || '',
                     isSandbox: result.data.courierConfig?.pathao?.isSandbox ?? false,
                   },
                   redx: {
@@ -1433,7 +1425,7 @@ export default function MarketingSettingsPage() {
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {(form.watch('courierConfig.pathao.apiToken') || form.watch('courierConfig.pathao.clientId')) && (
+                        {form.watch('courierConfig.pathao.apiToken') && (
                           <Button
                             type="button"
                             variant="outline"
@@ -1748,7 +1740,7 @@ export default function MarketingSettingsPage() {
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-sm text-foreground">📦 Pathao Courier</span>
                         <span className="text-[10px] bg-primary/10 text-primary font-semibold px-2 py-0.5 rounded-full">
-                          Pathao API V2.0 &amp; V1.0
+                          Pathao API V2.0
                         </span>
                       </div>
                       <FormField
@@ -1770,18 +1762,15 @@ export default function MarketingSettingsPage() {
                       />
                     </div>
 
-                    {/* Recommended Pathao API V2.0 Token */}
+                    {/* Pathao API V2.0 Token */}
                     <FormField
                       control={form.control}
                       name="courierConfig.pathao.apiToken"
                       render={({ field }) => (
                         <FormItem className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <FormLabel className="font-bold text-xs">
-                              Pathao API V2.0 Token (api_token)
-                              <span className="ml-1.5 text-[10px] font-semibold text-primary">(Recommended)</span>
-                            </FormLabel>
-                          </div>
+                          <FormLabel className="font-bold text-xs">
+                            Pathao API V2.0 Token (api_token)
+                          </FormLabel>
                           <FormControl>
                             <Input
                               type="password"
@@ -1790,74 +1779,10 @@ export default function MarketingSettingsPage() {
                               className="h-10 rounded-lg text-xs font-mono"
                             />
                           </FormControl>
-                          <p className="text-[11px] text-muted-foreground">
-                            API V2.0 টোকেন দিলে নিচের V1.0 (Client ID / Secret / Username / Password) দেওয়ার প্রয়োজন নেই।
-                          </p>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
-
-                    {/* Legacy Pathao V1.0 Fallback */}
-                    <div className="pt-2 border-t border-border/60 space-y-2">
-                      <p className="text-[11px] font-semibold text-muted-foreground">
-                        Legacy API V1.0 Credentials (Optional — only if V2.0 Token is empty)
-                      </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                        <FormField
-                          control={form.control}
-                          name="courierConfig.pathao.clientId"
-                          render={({ field }) => (
-                            <FormItem className="space-y-1">
-                              <FormLabel className="font-bold text-xs">Pathao Client ID</FormLabel>
-                              <FormControl>
-                                <Input placeholder="Client ID from Developer Portal" {...field} className="h-10 rounded-lg text-xs font-mono" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name="courierConfig.pathao.clientSecret"
-                          render={({ field }) => (
-                            <FormItem className="space-y-1">
-                              <FormLabel className="font-bold text-xs">Pathao Client Secret</FormLabel>
-                              <FormControl>
-                                <Input placeholder="Client Secret" {...field} className="h-10 rounded-lg text-xs font-mono" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name="courierConfig.pathao.username"
-                          render={({ field }) => (
-                            <FormItem className="space-y-1">
-                              <FormLabel className="font-bold text-xs">Merchant Email / Username</FormLabel>
-                              <FormControl>
-                                <Input placeholder="merchant@email.com" {...field} className="h-10 rounded-lg text-xs" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name="courierConfig.pathao.password"
-                          render={({ field }) => (
-                            <FormItem className="space-y-1">
-                              <FormLabel className="font-bold text-xs">Merchant Password</FormLabel>
-                              <FormControl>
-                                <Input type="password" placeholder="••••••••" {...field} className="h-10 rounded-lg text-xs" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
-                    </div>
                     <div className="p-2.5 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50 rounded-lg text-[11px] text-blue-800 dark:text-blue-300 flex items-center gap-2">
                       <span>💡 <strong>পিকআপ পয়েন্ট অটোমেশন:</strong> Store ID আলাদা করে দেওয়ার প্রয়োজন নেই। রিসেলারদের পণ্যের ডেলিভারি রিসেলারের নিজস্ব রেজিস্টার্ড পিকআপ পয়েন্ট থেকে এবং মাদার শপের পণ্য মাদার ওয়্যারহাউস থেকে সিস্টেম স্বয়ংক্রিয়ভাবে ডিটেক্ট করবে।</span>
                     </div>
