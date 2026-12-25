@@ -271,7 +271,7 @@ export async function GET(req: NextRequest) {
     const allWarehouses = getWarehouses(courierConfig);
     const configuredProviders = {
       steadfast: allSteadfastAccounts.length > 0,
-      pathao: Boolean(courierConfig?.pathao?.clientId && courierConfig?.pathao?.clientSecret),
+      pathao: Boolean(courierConfig?.pathao?.apiToken || (courierConfig?.pathao?.clientId && courierConfig?.pathao?.clientSecret)),
       redx: Boolean(courierConfig?.redx?.apiKey),
     };
 

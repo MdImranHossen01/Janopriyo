@@ -915,69 +915,143 @@ export default function SteadfastHubPage() {
                     );
                   })()}
 
-                  {/* Per-Warehouse Breakdown Table */}
+                  {/* Per-Warehouse Breakdown (Desktop Table + Mobile Cards) */}
                   {parcelStats.byWarehouse.length > 0 && (
-                    <div className="overflow-x-auto rounded-lg border border-border">
-                      <Table>
-                        <TableHeader>
-                          <TableRow className="bg-muted/30">
-                            <TableHead className="text-xs font-bold">Warehouse / Store</TableHead>
-                            <TableHead className="text-xs font-bold text-center">Total</TableHead>
-                            <TableHead className="text-xs font-bold text-center">In Review</TableHead>
-                            <TableHead className="text-xs font-bold text-center">Pending</TableHead>
-                            <TableHead className="text-xs font-bold text-center">Delivered</TableHead>
-                            <TableHead className="text-xs font-bold text-center">Hold</TableHead>
-                            <TableHead className="text-xs font-bold text-center">Cancelled</TableHead>
-                            <TableHead className="text-xs font-bold text-center">Success %</TableHead>
-                            <TableHead className="text-xs font-bold text-right">In-Transit COD</TableHead>
-                            <TableHead className="text-xs font-bold text-right">Delivered Value</TableHead>
-                            <TableHead className="text-xs font-bold text-right">Orders</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {parcelStats.byWarehouse.map((wh) => (
-                            <TableRow
-                              key={wh.id}
-                              onClick={() => {
-                                setSelectedAccountId(wh.id);
-                                setStatsScope('selected');
-                              }}
-                              className={`cursor-pointer ${
-                                selectedAccountId === wh.id && statsScope === 'selected' ? 'bg-primary/5' : ''
-                              }`}
-                            >
-                              <TableCell className="text-xs font-bold flex items-center gap-1.5">
-                                <Warehouse className="h-3.5 w-3.5 text-primary shrink-0" />
-                                <span>{wh.name}</span>
-                              </TableCell>
-                              <TableCell className="text-xs font-bold text-center">{wh.total}</TableCell>
-                              <TableCell className="text-xs text-center">{wh.inReview}</TableCell>
-                              <TableCell className="text-xs text-center">{wh.pending}</TableCell>
-                              <TableCell className="text-xs font-bold text-primary text-center">{wh.delivered}</TableCell>
-                              <TableCell className="text-xs text-center">{wh.hold}</TableCell>
-                              <TableCell className="text-xs font-semibold text-destructive text-center">{wh.cancelled}</TableCell>
-                              <TableCell className="text-xs font-bold text-center">
-                                {wh.successRate !== null ? `${wh.successRate}%` : '—'}
-                              </TableCell>
-                              <TableCell className="text-xs text-right">
-                                ৳{Math.round(wh.inTransitCod || 0).toLocaleString()}
-                              </TableCell>
-                              <TableCell className="text-xs font-bold text-right">
-                                ৳{Math.round(wh.deliveredCod).toLocaleString()}
-                              </TableCell>
-                              <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                                <Link
-                                  href={`/admin/orders?warehouseId=${encodeURIComponent(wh.id)}`}
-                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
-                                >
-                                  View <ExternalLink className="h-3 w-3" />
-                                </Link>
-                              </TableCell>
+                    <>
+                      {/* Desktop Table */}
+                      <div className="hidden md:block overflow-x-auto rounded-lg border border-border">
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="bg-muted/30">
+                              <TableHead className="text-xs font-bold">Warehouse / Store</TableHead>
+                              <TableHead className="text-xs font-bold text-center">Total</TableHead>
+                              <TableHead className="text-xs font-bold text-center">In Review</TableHead>
+                              <TableHead className="text-xs font-bold text-center">Pending</TableHead>
+                              <TableHead className="text-xs font-bold text-center">Delivered</TableHead>
+                              <TableHead className="text-xs font-bold text-center">Hold</TableHead>
+                              <TableHead className="text-xs font-bold text-center">Cancelled</TableHead>
+                              <TableHead className="text-xs font-bold text-center">Success %</TableHead>
+                              <TableHead className="text-xs font-bold text-right">In-Transit COD</TableHead>
+                              <TableHead className="text-xs font-bold text-right">Delivered Value</TableHead>
+                              <TableHead className="text-xs font-bold text-right">Orders</TableHead>
                             </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
+                          </TableHeader>
+                          <TableBody>
+                            {parcelStats.byWarehouse.map((wh) => (
+                              <TableRow
+                                key={wh.id}
+                                onClick={() => {
+                                  setSelectedAccountId(wh.id);
+                                  setStatsScope('selected');
+                                }}
+                                className={`cursor-pointer ${
+                                  selectedAccountId === wh.id && statsScope === 'selected' ? 'bg-primary/5' : ''
+                                }`}
+                              >
+                                <TableCell className="text-xs font-bold flex items-center gap-1.5">
+                                  <Warehouse className="h-3.5 w-3.5 text-primary shrink-0" />
+                                  <span>{wh.name}</span>
+                                </TableCell>
+                                <TableCell className="text-xs font-bold text-center">{wh.total}</TableCell>
+                                <TableCell className="text-xs text-center">{wh.inReview}</TableCell>
+                                <TableCell className="text-xs text-center">{wh.pending}</TableCell>
+                                <TableCell className="text-xs font-bold text-primary text-center">{wh.delivered}</TableCell>
+                                <TableCell className="text-xs text-center">{wh.hold}</TableCell>
+                                <TableCell className="text-xs font-semibold text-destructive text-center">{wh.cancelled}</TableCell>
+                                <TableCell className="text-xs font-bold text-center">
+                                  {wh.successRate !== null ? `${wh.successRate}%` : '—'}
+                                </TableCell>
+                                <TableCell className="text-xs text-right">
+                                  ৳{Math.round(wh.inTransitCod || 0).toLocaleString()}
+                                </TableCell>
+                                <TableCell className="text-xs font-bold text-right">
+                                  ৳{Math.round(wh.deliveredCod).toLocaleString()}
+                                </TableCell>
+                                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                                  <Link
+                                    href={`/admin/orders?warehouseId=${encodeURIComponent(wh.id)}`}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                                  >
+                                    View <ExternalLink className="h-3 w-3" />
+                                  </Link>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+
+                      {/* Mobile Cards */}
+                      <div className="md:hidden space-y-2.5">
+                        {parcelStats.byWarehouse.map((wh) => (
+                          <div
+                            key={wh.id}
+                            onClick={() => {
+                              setSelectedAccountId(wh.id);
+                              setStatsScope('selected');
+                            }}
+                            className={`rounded-xl border p-3 space-y-2.5 bg-card transition-colors ${
+                              selectedAccountId === wh.id && statsScope === 'selected'
+                                ? 'border-primary bg-primary/5'
+                                : 'border-border'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <Warehouse className="h-4 w-4 text-primary shrink-0" />
+                                <span className="text-xs font-bold truncate">{wh.name}</span>
+                              </div>
+                              <Link
+                                href={`/admin/orders?warehouseId=${encodeURIComponent(wh.id)}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline shrink-0"
+                              >
+                                View Orders <ExternalLink className="h-3 w-3" />
+                              </Link>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-1.5 text-center">
+                              <div className="rounded-lg bg-muted/40 p-1.5">
+                                <p className="text-[10px] text-muted-foreground">Total</p>
+                                <p className="text-xs font-black">{wh.total}</p>
+                              </div>
+                              <div className="rounded-lg bg-muted/40 p-1.5">
+                                <p className="text-[10px] text-muted-foreground">In Review</p>
+                                <p className="text-xs font-bold">{wh.inReview}</p>
+                              </div>
+                              <div className="rounded-lg bg-muted/40 p-1.5">
+                                <p className="text-[10px] text-muted-foreground">Pending</p>
+                                <p className="text-xs font-bold">{wh.pending}</p>
+                              </div>
+                              <div className="rounded-lg bg-primary/10 p-1.5">
+                                <p className="text-[10px] text-primary">Delivered</p>
+                                <p className="text-xs font-black text-primary">{wh.delivered}</p>
+                              </div>
+                              <div className="rounded-lg bg-muted/40 p-1.5">
+                                <p className="text-[10px] text-muted-foreground">Hold</p>
+                                <p className="text-xs font-bold">{wh.hold}</p>
+                              </div>
+                              <div className="rounded-lg bg-destructive/10 p-1.5">
+                                <p className="text-[10px] text-destructive">Cancelled</p>
+                                <p className="text-xs font-bold text-destructive">{wh.cancelled}</p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-border text-[11px]">
+                              <span className="text-muted-foreground">
+                                Success: <strong className="text-foreground">{wh.successRate !== null ? `${wh.successRate}%` : '—'}</strong>
+                              </span>
+                              <span className="text-muted-foreground">
+                                Pending COD: <strong className="text-foreground">৳{Math.round(wh.inTransitCod || 0).toLocaleString()}</strong>
+                              </span>
+                              <span className="text-muted-foreground">
+                                Delivered: <strong className="text-primary">৳{Math.round(wh.deliveredCod).toLocaleString()}</strong>
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </>
                   )}
                 </CardContent>
               </Card>
@@ -989,23 +1063,33 @@ export default function SteadfastHubPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                  <TabsList className={`w-full sm:w-auto grid ${selectedProvider === 'steadfast' ? (isWarehouseManager ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4') : (isWarehouseManager ? 'grid-cols-1' : 'grid-cols-2')} sm:inline-flex h-auto`}>
-                    <TabsTrigger value="shipments" className="text-xs gap-1.5">
-                      <Truck className="h-3.5 w-3.5" /> Recent Parcels
+                  <TabsList
+                    className={`w-full sm:w-auto grid ${
+                      selectedProvider === 'steadfast'
+                        ? isWarehouseManager
+                          ? 'grid-cols-3'
+                          : 'grid-cols-2 sm:grid-cols-4'
+                        : isWarehouseManager
+                        ? 'grid-cols-1'
+                        : 'grid-cols-2'
+                    } sm:inline-flex !h-auto p-1.5 gap-1.5 rounded-xl bg-muted/60 border border-border`}
+                  >
+                    <TabsTrigger value="shipments" className="text-xs font-semibold gap-1.5 py-2 px-2.5 rounded-lg whitespace-nowrap">
+                      <Truck className="h-3.5 w-3.5 shrink-0" /> Recent Parcels
                     </TabsTrigger>
                     {selectedProvider === 'steadfast' && (
                       <>
-                        <TabsTrigger value="returns" className="text-xs gap-1.5">
-                          <RotateCcw className="h-3.5 w-3.5" /> Return Requests
+                        <TabsTrigger value="returns" className="text-xs font-semibold gap-1.5 py-2 px-2.5 rounded-lg whitespace-nowrap">
+                          <RotateCcw className="h-3.5 w-3.5 shrink-0" /> Return Requests
                         </TabsTrigger>
-                        <TabsTrigger value="payments" className="text-xs gap-1.5">
-                          <Receipt className="h-3.5 w-3.5" /> Payments
+                        <TabsTrigger value="payments" className="text-xs font-semibold gap-1.5 py-2 px-2.5 rounded-lg whitespace-nowrap">
+                          <Receipt className="h-3.5 w-3.5 shrink-0" /> Payments
                         </TabsTrigger>
                       </>
                     )}
                     {!isWarehouseManager && (
-                      <TabsTrigger value="webhook" className="text-xs gap-1.5">
-                        <Webhook className="h-3.5 w-3.5" /> Webhook Sync
+                      <TabsTrigger value="webhook" className="text-xs font-semibold gap-1.5 py-2 px-2.5 rounded-lg whitespace-nowrap">
+                        <Webhook className="h-3.5 w-3.5 shrink-0" /> Webhook Sync
                       </TabsTrigger>
                     )}
                   </TabsList>
@@ -1037,10 +1121,10 @@ export default function SteadfastHubPage() {
                     <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         <CardTitle className="text-base flex items-center gap-2">
-                          <Truck className="h-4 w-4 text-primary" /> Recent Steadfast Parcels
+                          <Truck className="h-4 w-4 text-primary" /> Recent {providerDisplayName} Parcels
                         </CardTitle>
                         <CardDescription className="text-xs">
-                          Latest 50 Steadfast shipments for {accounts.find((a) => a.id === selectedAccountId)?.name}
+                          Latest 50 {providerDisplayName} shipments for {accounts.find((a) => a.id === selectedAccountId)?.name}
                         </CardDescription>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -1093,86 +1177,165 @@ export default function SteadfastHubPage() {
                           );
                         }
                         return (
-                          <div className="overflow-x-auto">
-                            <Table>
-                              <TableHeader>
-                                <TableRow>
-                                  <TableHead className="text-xs">Order</TableHead>
-                                  <TableHead className="text-xs">Customer</TableHead>
-                                  <TableHead className="text-xs">Consignment ID</TableHead>
-                                  <TableHead className="text-xs text-right">COD</TableHead>
-                                  <TableHead className="text-xs">Status</TableHead>
-                                  <TableHead className="text-xs">Date</TableHead>
-                                  <TableHead className="text-xs text-right">Actions</TableHead>
-                                </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                {filtered.map((s) => {
-                                  const isFinal =
-                                    String(s.orderStatus || '').toLowerCase() === 'delivered' ||
-                                    String(s.orderStatus || '').toLowerCase() === 'cancelled';
-                                  return (
-                                    <TableRow key={s.orderId}>
-                                      <TableCell className="text-xs font-mono font-bold">#{s.shortId}</TableCell>
-                                      <TableCell className="text-xs">
-                                        <div className="font-semibold">{s.customerName}</div>
-                                        <div className="text-[11px] text-muted-foreground">{s.phone}</div>
-                                      </TableCell>
-                                      <TableCell className="text-xs font-mono">
-                                        <div className="flex items-center gap-1">
-                                          <span className="font-bold">{s.consignmentId}</span>
-                                          <button
-                                            type="button"
-                                            onClick={() => copyText(s.consignmentId, 'Consignment ID')}
-                                            className="p-0.5 text-muted-foreground hover:text-primary"
-                                            title="Copy Consignment ID"
-                                          >
-                                            <Copy className="h-3 w-3" />
-                                          </button>
-                                        </div>
-                                      </TableCell>
-                                      <TableCell className="text-xs font-bold text-right">
-                                        ৳{Math.round(s.codAmount).toLocaleString()}
-                                      </TableCell>
-                                      <TableCell>
+                          <>
+                            {/* Desktop Table */}
+                            <div className="hidden md:block overflow-x-auto">
+                              <Table>
+                                <TableHeader>
+                                  <TableRow>
+                                    <TableHead className="text-xs">Order</TableHead>
+                                    <TableHead className="text-xs">Customer</TableHead>
+                                    <TableHead className="text-xs">Consignment ID</TableHead>
+                                    <TableHead className="text-xs text-right">COD</TableHead>
+                                    <TableHead className="text-xs">Status</TableHead>
+                                    <TableHead className="text-xs">Date</TableHead>
+                                    <TableHead className="text-xs text-right">Actions</TableHead>
+                                  </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                  {filtered.map((s) => {
+                                    const isFinal =
+                                      String(s.orderStatus || '').toLowerCase() === 'delivered' ||
+                                      String(s.orderStatus || '').toLowerCase() === 'cancelled';
+                                    return (
+                                      <TableRow key={s.orderId}>
+                                        <TableCell className="text-xs font-mono font-bold">#{s.shortId}</TableCell>
+                                        <TableCell className="text-xs">
+                                          <div className="font-semibold">{s.customerName}</div>
+                                          <div className="text-[11px] text-muted-foreground">{s.phone}</div>
+                                        </TableCell>
+                                        <TableCell className="text-xs font-mono">
+                                          <div className="flex items-center gap-1">
+                                            <span className="font-bold">{s.consignmentId}</span>
+                                            <button
+                                              type="button"
+                                              onClick={() => copyText(s.consignmentId, 'Consignment ID')}
+                                              className="p-0.5 text-muted-foreground hover:text-primary"
+                                              title="Copy Consignment ID"
+                                            >
+                                              <Copy className="h-3 w-3" />
+                                            </button>
+                                          </div>
+                                        </TableCell>
+                                        <TableCell className="text-xs font-bold text-right">
+                                          ৳{Math.round(s.codAmount).toLocaleString()}
+                                        </TableCell>
+                                        <TableCell>
+                                          <Badge variant="outline" className="text-[10px] capitalize">
+                                            {s.courierStatus}
+                                          </Badge>
+                                        </TableCell>
+                                        <TableCell className="text-[11px] text-muted-foreground whitespace-nowrap">
+                                          {s.createdAt ? new Date(s.createdAt).toLocaleDateString() : '—'}
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                          <div className="flex items-center justify-end gap-1.5">
+                                            {s.trackingUrl && (
+                                              <a
+                                                href={s.trackingUrl}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline px-1.5 py-1"
+                                              >
+                                                Track <ExternalLink className="h-3 w-3" />
+                                              </a>
+                                            )}
+                                            {selectedProvider === 'steadfast' && !isFinal && (
+                                              <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => handleQuickReturnFromShipment(s)}
+                                                className="h-7 px-2 text-[11px] gap-1"
+                                              >
+                                                <RotateCcw className="h-3 w-3" /> Return
+                                              </Button>
+                                            )}
+                                          </div>
+                                        </TableCell>
+                                      </TableRow>
+                                    );
+                                  })}
+                                </TableBody>
+                              </Table>
+                            </div>
+
+                            {/* Mobile Cards */}
+                            <div className="md:hidden space-y-2.5">
+                              {filtered.map((s) => {
+                                const isFinal =
+                                  String(s.orderStatus || '').toLowerCase() === 'delivered' ||
+                                  String(s.orderStatus || '').toLowerCase() === 'cancelled';
+                                return (
+                                  <div
+                                    key={s.orderId}
+                                    className="rounded-xl border border-border bg-card p-3 space-y-2"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-xs font-mono font-black text-primary">#{s.shortId}</span>
+                                      <div className="flex items-center gap-1.5">
                                         <Badge variant="outline" className="text-[10px] capitalize">
                                           {s.courierStatus}
                                         </Badge>
-                                      </TableCell>
-                                      <TableCell className="text-[11px] text-muted-foreground whitespace-nowrap">
+                                        <span className="text-xs font-black text-foreground">
+                                          ৳{Math.round(s.codAmount).toLocaleString()}
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div className="text-xs">
+                                      <p className="font-bold text-foreground">{s.customerName}</p>
+                                      <p className="text-[11px] text-muted-foreground">{s.phone}</p>
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/40 px-2.5 py-1.5 text-[11px]">
+                                      <span className="text-muted-foreground">Consignment ID</span>
+                                      <div className="flex items-center gap-1 font-mono font-bold text-foreground">
+                                        <span>{s.consignmentId}</span>
+                                        <button
+                                          type="button"
+                                          onClick={() => copyText(s.consignmentId, 'Consignment ID')}
+                                          className="p-0.5 text-muted-foreground hover:text-primary"
+                                          title="Copy Consignment ID"
+                                        >
+                                          <Copy className="h-3 w-3" />
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border">
+                                      <span className="text-[11px] text-muted-foreground">
                                         {s.createdAt ? new Date(s.createdAt).toLocaleDateString() : '—'}
-                                      </TableCell>
-                                      <TableCell className="text-right">
-                                        <div className="flex items-center justify-end gap-1.5">
-                                          {s.trackingUrl && (
-                                            <a
-                                              href={s.trackingUrl}
-                                              target="_blank"
-                                              rel="noreferrer"
-                                              className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline px-1.5 py-1"
-                                            >
-                                              Track <ExternalLink className="h-3 w-3" />
-                                            </a>
-                                          )}
-                                          {selectedProvider === 'steadfast' && !isFinal && (
-                                            <Button
-                                              type="button"
-                                              variant="outline"
-                                              size="sm"
-                                              onClick={() => handleQuickReturnFromShipment(s)}
-                                              className="h-7 px-2 text-[11px] gap-1"
-                                            >
-                                              <RotateCcw className="h-3 w-3" /> Return
-                                            </Button>
-                                          )}
-                                        </div>
-                                      </TableCell>
-                                    </TableRow>
-                                  );
-                                })}
-                              </TableBody>
-                            </Table>
-                          </div>
+                                      </span>
+                                      <div className="flex items-center gap-1.5">
+                                        {s.trackingUrl && (
+                                          <a
+                                            href={s.trackingUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline px-2 py-1 rounded-md border border-primary/20 bg-primary/5"
+                                          >
+                                            Track <ExternalLink className="h-3 w-3" />
+                                          </a>
+                                        )}
+                                        {selectedProvider === 'steadfast' && !isFinal && (
+                                          <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => handleQuickReturnFromShipment(s)}
+                                            className="h-7 px-2 text-[11px] gap-1"
+                                          >
+                                            <RotateCcw className="h-3 w-3" /> Return
+                                          </Button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </>
                         );
                       })()}
                     </CardContent>
@@ -1259,36 +1422,65 @@ export default function SteadfastHubPage() {
                           No return requests found for this Steadfast account.
                         </p>
                       ) : (
-                        <div className="overflow-x-auto">
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead className="text-xs">ID</TableHead>
-                                <TableHead className="text-xs">Consignment ID</TableHead>
-                                <TableHead className="text-xs">Reason</TableHead>
-                                <TableHead className="text-xs">Status</TableHead>
-                                <TableHead className="text-xs">Created At</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {returnsList.map((r: any, idx: number) => (
-                                <TableRow key={r.id || idx}>
-                                  <TableCell className="text-xs font-mono">#{r.id ?? idx + 1}</TableCell>
-                                  <TableCell className="text-xs font-mono font-bold">{r.consignment_id || '—'}</TableCell>
-                                  <TableCell className="text-xs">{r.reason || '—'}</TableCell>
-                                  <TableCell>
-                                    <Badge variant="outline" className="text-[10px] capitalize">
-                                      {r.status || 'pending'}
-                                    </Badge>
-                                  </TableCell>
-                                  <TableCell className="text-xs text-muted-foreground">
-                                    {r.created_at ? new Date(r.created_at).toLocaleString() : '—'}
-                                  </TableCell>
+                        <>
+                          {/* Desktop Table */}
+                          <div className="hidden md:block overflow-x-auto">
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead className="text-xs">ID</TableHead>
+                                  <TableHead className="text-xs">Consignment ID</TableHead>
+                                  <TableHead className="text-xs">Reason</TableHead>
+                                  <TableHead className="text-xs">Status</TableHead>
+                                  <TableHead className="text-xs">Created At</TableHead>
                                 </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </div>
+                              </TableHeader>
+                              <TableBody>
+                                {returnsList.map((r: any, idx: number) => (
+                                  <TableRow key={r.id || idx}>
+                                    <TableCell className="text-xs font-mono">#{r.id ?? idx + 1}</TableCell>
+                                    <TableCell className="text-xs font-mono font-bold">{r.consignment_id || '—'}</TableCell>
+                                    <TableCell className="text-xs">{r.reason || '—'}</TableCell>
+                                    <TableCell>
+                                      <Badge variant="outline" className="text-[10px] capitalize">
+                                        {r.status || 'pending'}
+                                      </Badge>
+                                    </TableCell>
+                                    <TableCell className="text-xs text-muted-foreground">
+                                      {r.created_at ? new Date(r.created_at).toLocaleString() : '—'}
+                                    </TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+
+                          {/* Mobile Cards */}
+                          <div className="md:hidden space-y-2.5">
+                            {returnsList.map((r: any, idx: number) => (
+                              <div key={r.id || idx} className="rounded-xl border border-border bg-card p-3 space-y-1.5 text-xs">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-mono font-bold text-primary">#{r.id ?? idx + 1}</span>
+                                  <Badge variant="outline" className="text-[10px] capitalize">
+                                    {r.status || 'pending'}
+                                  </Badge>
+                                </div>
+                                <div className="flex items-center justify-between text-[11px]">
+                                  <span className="text-muted-foreground">Consignment ID</span>
+                                  <span className="font-mono font-bold">{r.consignment_id || '—'}</span>
+                                </div>
+                                {r.reason && (
+                                  <p className="text-[11px] text-muted-foreground bg-muted/40 rounded-md px-2 py-1">
+                                    {r.reason}
+                                  </p>
+                                )}
+                                <p className="text-[10px] text-muted-foreground pt-1 border-t border-border">
+                                  {r.created_at ? new Date(r.created_at).toLocaleString() : '—'}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        </>
                       )}
                     </CardContent>
                   </Card>
@@ -1327,42 +1519,70 @@ export default function SteadfastHubPage() {
                           No payment statements found for this Steadfast account.
                         </p>
                       ) : (
-                        <div className="overflow-x-auto">
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead className="text-xs">Payment ID</TableHead>
-                                <TableHead className="text-xs">Amount</TableHead>
-                                <TableHead className="text-xs">Method / Details</TableHead>
-                                <TableHead className="text-xs">Status</TableHead>
-                                <TableHead className="text-xs">Date</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {paymentsList.map((p: any, idx: number) => (
-                                <TableRow key={p.id || p.payment_id || idx}>
-                                  <TableCell className="text-xs font-mono font-bold">
-                                    #{p.payment_id || p.id || idx + 1}
-                                  </TableCell>
-                                  <TableCell className="text-xs font-bold text-primary">
-                                    ৳{Math.round(Number(p.amount ?? p.total_amount ?? p.payable ?? 0)).toLocaleString()}
-                                  </TableCell>
-                                  <TableCell className="text-xs text-muted-foreground">
-                                    {p.payment_method || p.method || p.note || 'Steadfast Payout'}
-                                  </TableCell>
-                                  <TableCell>
-                                    <Badge variant="secondary" className="text-[10px] capitalize">
-                                      {p.status || 'completed'}
-                                    </Badge>
-                                  </TableCell>
-                                  <TableCell className="text-xs text-muted-foreground">
-                                    {p.created_at || p.date ? new Date(p.created_at || p.date).toLocaleString() : '—'}
-                                  </TableCell>
+                        <>
+                          {/* Desktop Table */}
+                          <div className="hidden md:block overflow-x-auto">
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead className="text-xs">Payment ID</TableHead>
+                                  <TableHead className="text-xs">Amount</TableHead>
+                                  <TableHead className="text-xs">Method / Details</TableHead>
+                                  <TableHead className="text-xs">Status</TableHead>
+                                  <TableHead className="text-xs">Date</TableHead>
                                 </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </div>
+                              </TableHeader>
+                              <TableBody>
+                                {paymentsList.map((p: any, idx: number) => (
+                                  <TableRow key={p.id || p.payment_id || idx}>
+                                    <TableCell className="text-xs font-mono font-bold">
+                                      #{p.payment_id || p.id || idx + 1}
+                                    </TableCell>
+                                    <TableCell className="text-xs font-bold text-primary">
+                                      ৳{Math.round(Number(p.amount ?? p.total_amount ?? p.payable ?? 0)).toLocaleString()}
+                                    </TableCell>
+                                    <TableCell className="text-xs text-muted-foreground">
+                                      {p.payment_method || p.method || p.note || 'Steadfast Payout'}
+                                    </TableCell>
+                                    <TableCell>
+                                      <Badge variant="secondary" className="text-[10px] capitalize">
+                                        {p.status || 'completed'}
+                                      </Badge>
+                                    </TableCell>
+                                    <TableCell className="text-xs text-muted-foreground">
+                                      {p.created_at || p.date ? new Date(p.created_at || p.date).toLocaleString() : '—'}
+                                    </TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+
+                          {/* Mobile Cards */}
+                          <div className="md:hidden space-y-2.5">
+                            {paymentsList.map((p: any, idx: number) => (
+                              <div key={p.id || p.payment_id || idx} className="rounded-xl border border-border bg-card p-3 space-y-1.5 text-xs">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-mono font-bold">#{p.payment_id || p.id || idx + 1}</span>
+                                  <span className="text-sm font-black text-primary">
+                                    ৳{Math.round(Number(p.amount ?? p.total_amount ?? p.payable ?? 0)).toLocaleString()}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2 text-[11px]">
+                                  <span className="text-muted-foreground truncate">
+                                    {p.payment_method || p.method || p.note || 'Steadfast Payout'}
+                                  </span>
+                                  <Badge variant="secondary" className="text-[10px] capitalize shrink-0">
+                                    {p.status || 'completed'}
+                                  </Badge>
+                                </div>
+                                <p className="text-[10px] text-muted-foreground pt-1 border-t border-border">
+                                  {p.created_at || p.date ? new Date(p.created_at || p.date).toLocaleString() : '—'}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        </>
                       )}
                     </CardContent>
                   </Card>

@@ -59,19 +59,21 @@ export async function GET(req: NextRequest) {
     const settings = await GlobalSettings.findOne();
     const pathaoConfig = settings?.courierConfig?.pathao;
 
-    if (!pathaoConfig?.clientId || !pathaoConfig?.clientSecret) {
+    const isPathaoConfigured = Boolean(pathaoConfig?.apiToken || (pathaoConfig?.clientId && pathaoConfig?.clientSecret));
+    if (!isPathaoConfigured) {
       return NextResponse.json({ 
-        message: 'Pathao API credentials are not configured in Settings > Courier.' 
+        message: 'Pathao API credentials (V2.0 API Token or V1.0 Client ID & Secret) are not configured in Settings > Courier.' 
       }, { status: 400 });
     }
 
     const provider = new PathaoProvider({
-      clientId: pathaoConfig.clientId,
-      clientSecret: pathaoConfig.clientSecret,
-      storeId: pathaoConfig.storeId,
-      username: pathaoConfig.username,
-      password: pathaoConfig.password,
-      isSandbox: pathaoConfig.isSandbox,
+      apiToken: pathaoConfig?.apiToken,
+      clientId: pathaoConfig?.clientId,
+      clientSecret: pathaoConfig?.clientSecret,
+      storeId: pathaoConfig?.storeId,
+      username: pathaoConfig?.username,
+      password: pathaoConfig?.password,
+      isSandbox: pathaoConfig?.isSandbox,
     });
 
     const searchParams = req.nextUrl.searchParams;
@@ -118,9 +120,10 @@ export async function POST(req: NextRequest) {
     const settings = await GlobalSettings.findOne();
     const pathaoConfig = settings?.courierConfig?.pathao;
 
-    if (!pathaoConfig?.clientId || !pathaoConfig?.clientSecret) {
+    const isPathaoConfigured = Boolean(pathaoConfig?.apiToken || (pathaoConfig?.clientId && pathaoConfig?.clientSecret));
+    if (!isPathaoConfigured) {
       return NextResponse.json({ 
-        message: 'Pathao API credentials (Client ID & Client Secret) are not configured in Settings > Courier.' 
+        message: 'Pathao API credentials (V2.0 API Token or V1.0 Client ID & Secret) are not configured in Settings > Courier.' 
       }, { status: 400 });
     }
 
@@ -130,12 +133,13 @@ export async function POST(req: NextRequest) {
       : null;
 
     const provider = new PathaoProvider({
-      clientId: pathaoConfig.clientId,
-      clientSecret: pathaoConfig.clientSecret,
-      storeId: store_id || pathaoConfig.storeId,
-      username: pathaoConfig.username,
-      password: pathaoConfig.password,
-      isSandbox: pathaoConfig.isSandbox,
+      apiToken: pathaoConfig?.apiToken,
+      clientId: pathaoConfig?.clientId,
+      clientSecret: pathaoConfig?.clientSecret,
+      storeId: store_id || pathaoConfig?.storeId,
+      username: pathaoConfig?.username,
+      password: pathaoConfig?.password,
+      isSandbox: pathaoConfig?.isSandbox,
     });
 
     const results = [];
@@ -191,9 +195,9 @@ export async function POST(req: NextRequest) {
           recipient_address: addressParts.join(', ') || 'Address not provided',
           cod_amount: order.paymentStatus === 'Paid' ? 0 : (order.totalAmount || 0),
           note: note || `Order #${order.shortId || order._id.toString().slice(-8).toUpperCase()} - ${itemsSummary.slice(0, 100)}`,
-          store_id: orderStoreId || pathaoConfig.storeId,
-          city_id: city_id || 1,
-          zone_id: zone_id || 1,
+          store_id: orderStoreId || pathaoConfig?.storeId,
+          city_id: city_id || (pathaoConfig?.apiToken ? undefined : 1),
+          zone_id: zone_id || (pathaoConfig?.apiToken ? undefined : 1),
           area_id: area_id,
           item_weight: Number(weight) > 0 ? Number(weight) : computeOrderWeight(order.items),
           item_quantity: (order.items || []).reduce((acc: number, i: any) => acc + (i.quantity || 1), 0) || 1,

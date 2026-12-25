@@ -135,7 +135,7 @@ function OrdersContent() {
   const steadfastAccounts = getSteadfastAccounts(settings?.courierConfig);
   const warehouses = getWarehouses(settings?.courierConfig);
   const isSteadfastConfigured = steadfastAccounts.length > 0;
-  const isPathaoConfigured = Boolean(settings?.courierConfig?.pathao?.clientId && settings?.courierConfig?.pathao?.clientSecret);
+  const isPathaoConfigured = Boolean(settings?.courierConfig?.pathao?.apiToken || (settings?.courierConfig?.pathao?.clientId && settings?.courierConfig?.pathao?.clientSecret));
   const isRedxConfigured = Boolean(settings?.courierConfig?.redx?.apiKey);
   const [isSyncingCouriers, setIsSyncingCouriers] = useState(false);
  

@@ -142,7 +142,7 @@ export default function ResellerOrderDetailsDialog({
   const [selectedCourier, setSelectedCourier] = useState<'steadfast' | 'pathao' | 'redx'>('steadfast');
 
   const isSteadfastConfigured = Boolean(settings?.courierConfig?.steadfast?.apiKey && settings?.courierConfig?.steadfast?.secretKey);
-  const isPathaoConfigured = Boolean(settings?.courierConfig?.pathao?.clientId && settings?.courierConfig?.pathao?.clientSecret);
+  const isPathaoConfigured = Boolean(settings?.courierConfig?.pathao?.apiToken || (settings?.courierConfig?.pathao?.clientId && settings?.courierConfig?.pathao?.clientSecret));
   const isRedxConfigured = Boolean(settings?.courierConfig?.redx?.apiKey);
   const hasAnyCourier = isSteadfastConfigured || isPathaoConfigured || isRedxConfigured;
 

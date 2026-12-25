@@ -52,6 +52,7 @@ export interface IGlobalSettings extends Document {
       redxPickupStoreId?: string;
     }[];
     pathao?: {
+      apiToken?: string;
       clientId?: string;
       clientSecret?: string;
       storeId?: string;

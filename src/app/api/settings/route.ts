@@ -151,8 +151,13 @@ export async function GET() {
             pathaoStoreId: a.pathaoStoreId || '',
             redxPickupStoreId: a.redxPickupStoreId || '',
           })),
-          pathao: rawSettings?.courierConfig?.pathao?.clientId
-            ? { clientId: 'configured', clientSecret: 'configured', storeId: rawSettings?.courierConfig?.pathao?.storeId || '' }
+          pathao: (rawSettings?.courierConfig?.pathao?.apiToken || (rawSettings?.courierConfig?.pathao?.clientId && rawSettings?.courierConfig?.pathao?.clientSecret))
+            ? {
+                apiToken: rawSettings?.courierConfig?.pathao?.apiToken ? 'configured' : '',
+                clientId: rawSettings?.courierConfig?.pathao?.clientId ? 'configured' : '',
+                clientSecret: rawSettings?.courierConfig?.pathao?.clientSecret ? 'configured' : '',
+                storeId: rawSettings?.courierConfig?.pathao?.storeId || '',
+              }
             : null,
           redx: rawSettings?.courierConfig?.redx?.apiKey ? { apiKey: 'configured' } : null,
         };

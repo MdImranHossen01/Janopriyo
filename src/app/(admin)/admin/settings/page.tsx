@@ -94,6 +94,7 @@ const settingsSchema = z.object({
       secretKey: z.string().nullish().transform(val => val ?? ''),
     }).nullable().optional(),
     pathao: z.object({
+      apiToken: z.string().nullish().transform(val => val ?? ''),
       clientId: z.string().nullish().transform(val => val ?? ''),
       clientSecret: z.string().nullish().transform(val => val ?? ''),
       storeId: z.string().nullish().transform(val => val ?? ''),
@@ -257,6 +258,7 @@ export default function SettingsPage() {
                     secretKey: result.data.courierConfig?.steadfast?.secretKey || '',
                   },
                   pathao: {
+                    apiToken: result.data.courierConfig?.pathao?.apiToken || '',
                     clientId: result.data.courierConfig?.pathao?.clientId || '',
                     clientSecret: result.data.courierConfig?.pathao?.clientSecret || '',
                     storeId: result.data.courierConfig?.pathao?.storeId || '',
