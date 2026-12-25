@@ -277,7 +277,6 @@ const authProxy = auth(async (req) => {
         "/admin/orders",
         "/admin/steadfast",
         "/admin/offers",
-        "/admin/coupons",
         "/admin/chalans",
         "/admin/bills",
         "/admin/abandoned-carts",
@@ -285,9 +284,7 @@ const authProxy = auth(async (req) => {
         "/admin/landing-pages",
         "/admin/catalog",
         "/admin/blogs",
-        "/admin/subscribers",
-        "/admin/fraud-checker",
-        "/admin/marketing"
+        "/admin/fraud-checker"
       ];
       const isPathAllowed = allowedPaths.some(path =>
         nextUrl.pathname === path || nextUrl.pathname.startsWith(path + "/")
@@ -297,8 +294,21 @@ const authProxy = auth(async (req) => {
       }
     }
 
-    // /admin/system-design for super_admin and admin
-    if (nextUrl.pathname.startsWith("/admin/system-design") && role !== "super_admin") {
+    // All System Settings pages are strictly super_admin only
+    const superAdminOnlyPaths = [
+      "/admin/system-design",
+      "/admin/coupons",
+      "/admin/settings",
+      "/admin/marketing",
+      "/admin/subscribers",
+      "/admin/cloud-usage",
+    ];
+    if (
+      superAdminOnlyPaths.some(
+        (p) => nextUrl.pathname === p || nextUrl.pathname.startsWith(p + "/")
+      ) &&
+      role !== "super_admin"
+    ) {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/dashboard"));
     }
   }

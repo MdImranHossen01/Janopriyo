@@ -356,29 +356,34 @@ const data = {
         {
           title: "Coupons",
           url: "/admin/coupons",
+          superOnly: true,
         },
         {
           title: "General Settings",
           url: "/admin/settings",
+          superOnly: true,
         },
         {
           title: "Marketing Settings",
           url: "/admin/marketing",
+          superOnly: true,
         },
         {
           title: "Subscribers",
           url: "/admin/subscribers",
           icon: Mail,
+          superOnly: true,
         },
         {
           title: "Cloud Usage",
           url: "/admin/cloud-usage",
           requiresVercelUsage: true,
+          superOnly: true,
         },
         {
           title: "Infrastructure & Marketing",
           url: "/admin/system-design",
-          superOnly: true
+          superOnly: true,
         },
       ],
     },
@@ -557,7 +562,6 @@ function NavMain({
         "/admin/orders",
         "/admin/steadfast",
         "/admin/offers",
-        "/admin/coupons",
         "/admin/chalans",
         "/admin/bills",
         "/admin/abandoned-carts",
@@ -565,9 +569,7 @@ function NavMain({
         "/admin/landing-pages",
         "/admin/catalog",
         "/admin/blogs",
-        "/admin/subscribers",
         "/admin/fraud-checker",
-        "/admin/marketing",
         "/admin/inbox"
       ];
 
