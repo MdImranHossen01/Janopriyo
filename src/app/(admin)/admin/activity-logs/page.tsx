@@ -512,8 +512,8 @@ export default function AdminActivityLogsPage() {
                             <span className="text-[11px] text-muted-foreground font-medium">{log.resource}</span>
                           </div>
                         </TableCell>
-                        <TableCell className="align-top max-w-[360px]">
-                          <p className="text-xs text-foreground font-medium leading-snug">
+                        <TableCell className="align-top max-w-[380px] whitespace-normal break-words">
+                          <p className="text-xs text-foreground font-medium leading-snug break-words">
                             {log.summary || `${log.action} on ${log.resource}${log.resourceId ? ` (${log.resourceId})` : ''}`}
                           </p>
                           {Array.isArray(log.changes) && log.changes.length > 0 && (
@@ -521,7 +521,7 @@ export default function AdminActivityLogsPage() {
                               {log.changes.slice(0, 3).map((ch, idx) => (
                                 <span
                                   key={`${ch.field}-${idx}`}
-                                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-1.5 py-0.5 text-[10px]"
+                                  className="inline-flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/40 px-1.5 py-0.5 text-[10px] max-w-full break-all"
                                 >
                                   <span className="font-semibold text-muted-foreground">{ch.label}:</span>
                                   <span className="line-through text-muted-foreground">{formatChangeVal(ch.from)}</span>
@@ -537,7 +537,7 @@ export default function AdminActivityLogsPage() {
                             </div>
                           )}
                           {log.resourceId && (
-                            <span className="text-[10px] font-mono text-muted-foreground block mt-1">ID: {log.resourceId}</span>
+                            <span className="text-[10px] font-mono text-muted-foreground block mt-1 break-all">ID: {log.resourceId}</span>
                           )}
                         </TableCell>
                         <TableCell className="align-top">
