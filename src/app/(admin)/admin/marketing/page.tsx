@@ -1610,7 +1610,7 @@ export default function MarketingSettingsPage() {
                                   </select>
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="font-bold text-xs">API Key</Label>
+                                  <Label className="font-bold text-xs">Steadfast API Key</Label>
                                   <Input
                                     type="text"
                                     placeholder="Steadfast API Key"
@@ -1628,7 +1628,7 @@ export default function MarketingSettingsPage() {
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="font-bold text-xs">Secret Key</Label>
+                                  <Label className="font-bold text-xs">Steadfast Secret Key</Label>
                                   <Input
                                     type="text"
                                     placeholder="Steadfast Secret Key"
