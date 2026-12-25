@@ -120,8 +120,9 @@ const data = {
           url: "/admin/orders",
         },
         {
-          title: "Steadfast Hub",
+          title: "Courier Hub",
           url: "/admin/steadfast",
+          requiresCourierConfig: true,
         },
         {
           title: "Abandoned Carts",
@@ -532,6 +533,7 @@ function NavMain({
   role,
   showVercelUsage,
   showUnifiedInbox,
+  showCourierHub,
 }: {
   items: typeof data.navMain;
   pathname: string;
@@ -539,6 +541,7 @@ function NavMain({
   role?: string;
   showVercelUsage?: boolean;
   showUnifiedInbox?: boolean;
+  showCourierHub?: boolean;
 }) {
   const { setOpenMobile, isMobile } = useSidebar()
 
@@ -577,6 +580,7 @@ function NavMain({
       if (subItem.superOnly && role !== 'super_admin') return false;
       if (subItem.requiresVercelUsage && !showVercelUsage) return false;
       if (subItem.requiresUnifiedInbox && !showUnifiedInbox) return false;
+      if (subItem.requiresCourierConfig && !showCourierHub) return false;
       if (isLimitedStaff || isWarehouseManager) {
         return allowedPrefixes.some(prefix => subItem.url === prefix || subItem.url.startsWith(prefix + "/") || subItem.url.startsWith(prefix + "?"));
       }
@@ -613,16 +617,32 @@ function NavMainWithSearchParams({
   role,
   showVercelUsage,
   showUnifiedInbox,
+  showCourierHub,
 }: {
   items: typeof data.navMain;
   pathname: string;
   role?: string;
   showVercelUsage?: boolean;
   showUnifiedInbox?: boolean;
+  showCourierHub?: boolean;
 }) {
   const searchParams = useSearchParams();
-  return <NavMain items={items} pathname={pathname} searchParams={searchParams} role={role} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} />;
+  return <NavMain items={items} pathname={pathname} searchParams={searchParams} role={role} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} showCourierHub={showCourierHub} />;
 }
+
+function hasAnyConfiguredCourier(cfg: any): boolean {
+  if (!cfg) return false;
+  const hasSteadfast =
+    Boolean(cfg?.steadfast?.apiKey && cfg?.steadfast?.secretKey) ||
+    (Array.isArray(cfg?.steadfastAccounts) &&
+      cfg.steadfastAccounts.some((a: any) => Boolean(a?.apiKey && a?.secretKey)));
+  const hasPathao = Boolean(cfg?.pathao?.clientId && cfg?.pathao?.clientSecret);
+  const hasRedx = Boolean(cfg?.redx?.apiKey);
+  return hasSteadfast || hasPathao || hasRedx;
+}
+
+let sidebarSettingsCache: { role?: string; showVercelUsage: boolean; showUnifiedInbox: boolean; showCourierHub: boolean; at: number } | null = null;
+const SIDEBAR_SETTINGS_CACHE_TTL = 10 * 60 * 1000;
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname()
@@ -633,33 +653,61 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const role = (session?.user as any)?.role
   const user = session?.user
   const [showVercelUsage, setShowVercelUsage] = React.useState<boolean>(
-    Boolean(settings?.vercelUsageConfig?.showToAdmin)
+    sidebarSettingsCache?.showVercelUsage ?? Boolean(settings?.vercelUsageConfig?.showToAdmin)
   )
   const [showUnifiedInbox, setShowUnifiedInbox] = React.useState<boolean>(
-    Boolean(settings?.messagingConfig?.enabled)
+    sidebarSettingsCache?.showUnifiedInbox ?? Boolean(settings?.messagingConfig?.enabled)
+  )
+  const [showCourierHub, setShowCourierHub] = React.useState<boolean>(
+    sidebarSettingsCache?.showCourierHub ?? hasAnyConfiguredCourier((settings as any)?.courierConfig)
   )
 
   React.useEffect(() => {
     setShowVercelUsage(Boolean(settings?.vercelUsageConfig?.showToAdmin))
     setShowUnifiedInbox(Boolean(settings?.messagingConfig?.enabled))
-  }, [settings?.vercelUsageConfig?.showToAdmin, settings?.messagingConfig?.enabled])
+    if (hasAnyConfiguredCourier((settings as any)?.courierConfig)) {
+      setShowCourierHub(true)
+    }
+  }, [settings?.vercelUsageConfig?.showToAdmin, settings?.messagingConfig?.enabled, (settings as any)?.courierConfig])
 
   React.useEffect(() => {
-    const syncUsageVisibility = async () => {
+    const syncUsageVisibility = async (force = false) => {
+      if (
+        !force &&
+        sidebarSettingsCache &&
+        sidebarSettingsCache.role === role &&
+        Date.now() - sidebarSettingsCache.at < SIDEBAR_SETTINGS_CACHE_TTL
+      ) {
+        setShowVercelUsage(sidebarSettingsCache.showVercelUsage)
+        setShowUnifiedInbox(sidebarSettingsCache.showUnifiedInbox)
+        setShowCourierHub(sidebarSettingsCache.showCourierHub)
+        return
+      }
       try {
         const res = await fetch('/api/settings', { cache: 'no-store' })
         if (res.ok) {
           const d = await res.json()
-          setShowVercelUsage(Boolean(d?.vercelUsageConfig?.showToAdmin))
-          setShowUnifiedInbox(Boolean(d?.messagingConfig?.enabled))
+          const next = {
+            role,
+            showVercelUsage: Boolean(d?.vercelUsageConfig?.showToAdmin),
+            showUnifiedInbox: Boolean(d?.messagingConfig?.enabled),
+            showCourierHub: hasAnyConfiguredCourier(d?.courierConfig),
+            at: Date.now(),
+          }
+          sidebarSettingsCache = next
+          setShowVercelUsage(next.showVercelUsage)
+          setShowUnifiedInbox(next.showUnifiedInbox)
+          setShowCourierHub(next.showCourierHub)
         }
       } catch {
         // Ignore transient errors
       }
     }
-    window.addEventListener('settings-updated', syncUsageVisibility)
-    return () => window.removeEventListener('settings-updated', syncUsageVisibility)
-  }, [])
+    syncUsageVisibility(false)
+    const onUpdated = () => syncUsageVisibility(true)
+    window.addEventListener('settings-updated', onUpdated)
+    return () => window.removeEventListener('settings-updated', onUpdated)
+  }, [role])
 
   const rawBrand = (brandName || process.env.NEXT_PUBLIC_STORE_NAME || "SWAPNOBAZ").trim()
   const upperBrand = rawBrand.toUpperCase()
@@ -695,8 +743,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
 
       <SidebarContent className="gap-0 bg-[#0a152e] scrollbar-thin scrollbar-thumb-slate-800">
-        <React.Suspense fallback={<NavMain items={data.navMain} pathname={pathname} searchParams={null} role={role} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} />}>
-          <NavMainWithSearchParams items={data.navMain} pathname={pathname} role={role} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} />
+        <React.Suspense fallback={<NavMain items={data.navMain} pathname={pathname} searchParams={null} role={role} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} showCourierHub={showCourierHub} />}>
+          <NavMainWithSearchParams items={data.navMain} pathname={pathname} role={role} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} showCourierHub={showCourierHub} />
         </React.Suspense>
       </SidebarContent>
 

@@ -1,0 +1,149 @@
+import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
+import connectToDatabase from '@/lib/db';
+import GlobalSettings from '@/models/GlobalSettings';
+import Order from '@/models/Order';
+import ResellerOrder from '@/models/ResellerOrder';
+
+function timingSafeEquals(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Real-Time Pathao Courier Webhook Endpoint
+ * Configure in Pathao Merchant Panel -> Developer API -> Webhook Integration:
+ *   Callback URL: https://<your-domain>/api/webhooks/pathao
+ *   Secret: copied from Admin -> Courier Hub -> Pathao -> Webhook Sync
+ */
+export async function POST(req: NextRequest) {
+  try {
+    await connectToDatabase();
+
+    const settings = await GlobalSettings.findOne().select('courierConfig').lean() as any;
+    const expectedSecret = String(settings?.courierConfig?.pathaoWebhookSecret || '').trim();
+
+    const incomingSig =
+      req.headers.get('x-pathao-signature') ||
+      req.headers.get('X-PATHAO-Signature') ||
+      '';
+
+    const payload = await req.json().catch(() => null);
+    if (!payload || typeof payload !== 'object') {
+      return NextResponse.json({ status: 'error', message: 'Invalid JSON payload.' }, { status: 400 });
+    }
+
+    // Pathao webhook integration verification handshake
+    const eventName = String(payload.event || '').toLowerCase().trim();
+    if (eventName === 'webhook_integration') {
+      const responseHeaders: Record<string, string> = {};
+      const secretToEcho = expectedSecret || incomingSig || 'f3992ecc-59da-4cbe-a049-a13da2018d51';
+      responseHeaders['X-Pathao-Merchant-Webhook-Integration-Secret'] = secretToEcho;
+      return NextResponse.json(
+        { status: 'success', message: 'Pathao webhook verified.' },
+        { status: 202, headers: responseHeaders }
+      );
+    }
+
+    // Authenticate normal webhook events if secret is configured
+    if (expectedSecret) {
+      if (!incomingSig || !timingSafeEquals(incomingSig.trim(), expectedSecret)) {
+        return NextResponse.json(
+          { status: 'error', message: 'Invalid or missing X-PATHAO-Signature.' },
+          { status: 401 }
+        );
+      }
+    }
+
+    const consignmentId = payload.consignment_id != null ? String(payload.consignment_id).trim() : '';
+    const merchantOrderId = payload.merchant_order_id != null ? String(payload.merchant_order_id).trim() : '';
+    const rawStatus = String(payload.order_status || payload.status || eventName || '').trim();
+
+    if (!consignmentId && !merchantOrderId) {
+      return NextResponse.json(
+        { status: 'success', message: 'Webhook acknowledged.' },
+        { status: 202 }
+      );
+    }
+
+    const matchConditions: any[] = [];
+    if (consignmentId) {
+      matchConditions.push({ 'shippingDetails.consignmentId': consignmentId });
+      matchConditions.push({ 'shippingDetails.trackingId': consignmentId });
+    }
+    if (merchantOrderId) {
+      matchConditions.push({ shortId: merchantOrderId });
+    }
+
+    const order = await Order.findOne({ $or: matchConditions, deletedAt: null });
+    if (!order) {
+      return NextResponse.json(
+        { status: 'success', message: 'Webhook received (no matching local order found).' },
+        { status: 202 }
+      );
+    }
+
+    const normalized = rawStatus.toLowerCase();
+    const existingShipping = order.shippingDetails || ({} as any);
+    order.shippingDetails = {
+      ...existingShipping,
+      courierName: existingShipping.courierName || 'Pathao',
+      ...(consignmentId ? { consignmentId } : {}),
+      ...(rawStatus ? { courierStatus: rawStatus } : {}),
+    };
+
+    if (
+      normalized === 'delivered' ||
+      normalized === 'order.delivered' ||
+      normalized.includes('partial_deliver') ||
+      normalized.includes('partial deliver')
+    ) {
+      order.status = 'Delivered';
+      if (order.paymentMethod === 'COD' && order.paymentStatus !== 'Paid') {
+        order.paymentStatus = 'Paid';
+      }
+    } else if (
+      normalized.includes('cancel') ||
+      normalized.includes('return')
+    ) {
+      if (order.status !== 'Delivered') {
+        order.status = 'Cancelled';
+      }
+    } else if (normalized.includes('hold')) {
+      if (order.status !== 'Delivered' && order.status !== 'Cancelled') {
+        order.status = 'Hold';
+      }
+    }
+
+    await order.save();
+
+    await ResellerOrder.updateMany(
+      { motherOrderId: order._id },
+      {
+        $set: {
+          shippingDetails: order.shippingDetails,
+          status: order.status,
+          paymentStatus: order.paymentStatus,
+        },
+      }
+    );
+
+    const responseHeaders: Record<string, string> = {};
+    if (expectedSecret) {
+      responseHeaders['X-Pathao-Merchant-Webhook-Integration-Secret'] = expectedSecret;
+    }
+
+    return NextResponse.json(
+      { status: 'success', message: 'Pathao webhook received successfully.' },
+      { status: 202, headers: responseHeaders }
+    );
+  } catch (error: any) {
+    console.error('[Pathao Webhook Error]:', error);
+    return NextResponse.json(
+      { status: 'error', message: error.message || 'Internal Server Error' },
+      { status: 500 }
+    );
+  }
+}

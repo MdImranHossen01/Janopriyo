@@ -2051,8 +2051,16 @@ function OrdersContent() {
                       </div>
                     </div>
                   ) : (
-                    <div className="flex items-center text-[10px] text-slate-500 bg-slate-100 dark:bg-zinc-800 px-2 py-0.5 rounded border border-slate-200 dark:border-zinc-700 w-fit">
-                      🏢 Mother Shop
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex items-center text-[10px] text-slate-500 bg-slate-100 dark:bg-zinc-800 px-2 py-0.5 rounded border border-slate-200 dark:border-zinc-700 w-fit">
+                        🏢 Mother Shop
+                      </div>
+                      {order.warehouseName && (
+                        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary/10 border border-primary/20 text-[10px] font-bold text-primary w-fit">
+                          <Warehouse className="h-3 w-3 shrink-0" />
+                          {order.warehouseName}
+                        </div>
+                      )}
                     </div>
                   )}
                   {order.internalNote && (
@@ -2069,9 +2077,16 @@ function OrdersContent() {
                   {(order.shippingDetails?.trackingId || order.shippingDetails?.consignmentId) && (
                     <div className="rounded-lg bg-primary/5 border border-primary/15 px-2.5 py-2 space-y-1 text-[11px]">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-foreground flex items-center gap-1.5">
+                        <span className="font-bold text-foreground flex items-center gap-1.5 min-w-0">
                           <Truck className="h-3.5 w-3.5 text-primary shrink-0" />
-                          {order.shippingDetails.courierName || 'Courier'}
+                          <span className="truncate">
+                            {order.shippingDetails.courierName || 'Courier'}
+                            {(order.shippingDetails.courierAccountName || order.warehouseName) && (
+                              <span className="ml-1 text-[10px] font-semibold text-muted-foreground">
+                                ({order.shippingDetails.courierAccountName || order.warehouseName})
+                              </span>
+                            )}
+                          </span>
                         </span>
                         {order.shippingDetails.courierStatus && (
                           <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 bg-background">

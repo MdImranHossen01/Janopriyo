@@ -459,6 +459,7 @@ export default function MarketingSettingsPage() {
 
       if (response.ok) {
         toast.success('Marketing & Integration settings updated successfully');
+        window.dispatchEvent(new Event('settings-updated'));
       } else {
         toast.error('Failed to update settings');
       }
