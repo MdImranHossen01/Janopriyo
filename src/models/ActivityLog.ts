@@ -1,5 +1,12 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
 
+export interface IActivityChange {
+  field: string;
+  label: string;
+  from: unknown;
+  to: unknown;
+}
+
 export interface IActivityLog extends Document {
   userId?: mongoose.Types.ObjectId;
   userName?: string;
@@ -10,6 +17,7 @@ export interface IActivityLog extends Document {
   resourceId?: string;
   summary?: string;                          // Human-readable 1-line summary
   method?: string;                           // POST, PUT, PATCH, DELETE, AUTH
+  changes?: IActivityChange[];               // Structured Before -> After field diffs
   details?: Record<string, unknown>;
   ip?: string;
   userAgent?: string;
@@ -30,6 +38,7 @@ const ActivityLogSchema: Schema<IActivityLog> = new Schema(
     resourceId: { type: String },
     summary: { type: String },
     method: { type: String },
+    changes: { type: Schema.Types.Mixed },
     details: { type: Schema.Types.Mixed },
     ip: { type: String },
     userAgent: { type: String },

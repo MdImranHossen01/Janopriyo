@@ -5,7 +5,7 @@ import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/db';
 import Product from '@/models/Product';
 import { auth } from '@/auth';
-import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
+import { logStaffActivity, buildFieldDiffs, formatDiffSummary, ACTIONS } from '@/lib/activityLogger';
 import { generateUniqueSlug } from '@/lib/slugify-server';
 import { CACHE_TAGS } from '@/lib/data-fetching';
 import { purgeProductCache } from '@/lib/cloudflareCache';
@@ -212,6 +212,8 @@ export async function PUT(
       }
     }
 
+    const beforeProductSnapshot = existingProduct.toObject ? existingProduct.toObject() : { ...existingProduct };
+
     const unsetFields: Record<string, 1> = {};
 
     // Strict Rule: If product has variants, root pricing MUST be derived strictly from the first variant (ignore main pricing)
@@ -355,12 +357,29 @@ export async function PUT(
     }
     await purgeProductCache({ productId: updatedProduct?._id?.toString(), slug: updatedProduct?.slug }).catch(() => {});
 
+    const afterProductObj = updatedProduct.toObject ? updatedProduct.toObject() : updatedProduct;
+    const productChanges = buildFieldDiffs(beforeProductSnapshot, afterProductObj, [
+      { field: 'name', label: 'Product Name' },
+      { field: 'price', label: 'Price (৳)' },
+      { field: 'salePrice', label: 'Sale Price (৳)' },
+      { field: 'purchasePrice', label: 'Purchase Price (৳)' },
+      { field: 'resellerPrice', label: 'Reseller Price (৳)' },
+      { field: 'stock', label: 'Stock' },
+      { field: 'isPublished', label: 'Published' },
+      { field: 'isFeatured', label: 'Featured' },
+      { field: 'isFlashSale', label: 'Flash Sale' },
+      { field: 'isNewArrival', label: 'New Arrival' },
+      { field: 'isFreeDelivery', label: 'Free Delivery' },
+      { field: 'courierAccountId', label: 'Warehouse' },
+    ]);
+
     await logStaffActivity(session, {
       action: ACTIONS.UPDATE_PRODUCT,
       resource: 'Product',
       resourceId: String(updatedProduct._id),
       method: 'PUT',
-      summary: `Updated product "${updatedProduct.name}"`,
+      summary: formatDiffSummary(`Updated "${updatedProduct.name}"`, productChanges, `Updated product "${updatedProduct.name}"`),
+      changes: productChanges,
       details: { name: updatedProduct.name, slug: updatedProduct.slug, updatedFields: Object.keys(body || {}) },
     });
 

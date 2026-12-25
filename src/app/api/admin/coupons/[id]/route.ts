@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
+import { logStaffActivity, buildFieldDiffs, formatDiffSummary, ACTIONS } from '@/lib/activityLogger';
 import connectToDatabase from '@/lib/db';
 import Coupon from '@/models/Coupon';
 
@@ -28,7 +28,8 @@ export async function PUT(
     });
 
     await connectToDatabase();
-    
+
+    const beforeCoupon = await Coupon.findById(id).lean();
     const coupon = await Coupon.findOneAndUpdate(
       { _id: id },
       { $set: updatePayload },
@@ -39,12 +40,22 @@ export async function PUT(
       return NextResponse.json({ message: 'Coupon not found' }, { status: 404 });
     }
 
+    const couponChanges = buildFieldDiffs(beforeCoupon as any, coupon.toObject(), [
+      { field: 'code', label: 'Code' },
+      { field: 'discountType', label: 'Discount Type' },
+      { field: 'discountValue', label: 'Discount Value' },
+      { field: 'minPurchase', label: 'Min Purchase (৳)' },
+      { field: 'usageLimit', label: 'Usage Limit' },
+      { field: 'isActive', label: 'Active' },
+    ]);
+
     await logStaffActivity(session, {
       action: ACTIONS.UPDATE_COUPON,
       resource: 'Coupon',
       resourceId: String(coupon._id),
       method: 'PUT',
-      summary: `Updated coupon "${coupon.code}"`,
+      summary: formatDiffSummary(`Updated coupon "${coupon.code}"`, couponChanges, `Updated coupon "${coupon.code}"`),
+      changes: couponChanges,
       details: { code: coupon.code, updatedFields: Object.keys(updatePayload) },
     });
 

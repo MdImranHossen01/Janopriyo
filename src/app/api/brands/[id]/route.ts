@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Brand from '@/models/Brand';
 import { auth } from '@/auth';
-import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
+import { logStaffActivity, buildFieldDiffs, formatDiffSummary, ACTIONS } from '@/lib/activityLogger';
 import { purgeCloudflareCache } from '@/lib/cloudflareCache';
 
 // GET a single brand
@@ -51,18 +51,26 @@ export async function PUT(
     if (image !== undefined) updateData.image = image;
     if (isActive !== undefined) updateData.isActive = isActive;
 
+    const beforeBrand = await Brand.findById(id).lean();
     const updated = await Brand.findByIdAndUpdate(id, updateData, { new: true }).lean();
     if (!updated) {
       return NextResponse.json({ message: 'Brand not found' }, { status: 404 });
     }
 
     await purgeCloudflareCache().catch(() => {});
+    const brandChanges = buildFieldDiffs(beforeBrand as any, updated as any, [
+      { field: 'name', label: 'Name' },
+      { field: 'slug', label: 'Slug' },
+      { field: 'isActive', label: 'Active' },
+    ]);
+
     await logStaffActivity(session, {
       action: ACTIONS.UPDATE_BRAND,
       resource: 'Brand',
       resourceId: String(id),
       method: 'PUT',
-      summary: `Updated brand "${(updated as any).name}"`,
+      summary: formatDiffSummary(`Updated brand "${(updated as any).name}"`, brandChanges, `Updated brand "${(updated as any).name}"`),
+      changes: brandChanges,
       details: { name: (updated as any).name, updatedFields: Object.keys(updateData) },
     });
 

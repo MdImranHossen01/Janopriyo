@@ -11,7 +11,7 @@ import Coupon from '@/models/Coupon';
 import Reseller from '@/models/Reseller';
 import ResellerOrder from '@/models/ResellerOrder';
 import { auth } from '@/auth';
-import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
+import { logStaffActivity, buildFieldDiffs, formatDiffSummary, ACTIONS } from '@/lib/activityLogger';
 import { getWarehousesForManager } from '@/lib/steadfastAccounts';
 // GET single order details
 export async function GET(
@@ -354,6 +354,24 @@ export async function PATCH(
         return NextResponse.json({ message: 'Order not found' }, { status: 404 });
       }
 
+      // Snapshot original order fields for accurate Before -> After activity diff
+      const beforeOrderSnapshot = {
+        status: order.status,
+        paymentStatus: order.paymentStatus,
+        totalAmount: order.totalAmount,
+        deliveryCharge: order.deliveryCharge,
+        couponDiscountAmount: order.couponDiscountAmount,
+        warehouseId: order.warehouseId || '',
+        internalNote: order.internalNote || '',
+        customerNote: order.customerNote || '',
+        shippingAddress: {
+          fullName: order.shippingAddress?.fullName || '',
+          phone: order.shippingAddress?.phone || '',
+          street: order.shippingAddress?.street || '',
+          city: order.shippingAddress?.city || '',
+        },
+      };
+
       const allowedStatuses = ['Order Placed', 'Confirmed', 'Paid', 'Hold', 'Ready for Delivery', 'Released for Delivery', 'Cancelled', 'Delivered'];
       const allowedPaymentStatuses = ['Pending', 'Paid', 'Failed'];
 
@@ -691,17 +709,31 @@ export async function PATCH(
 
       const responseOrder = updatedOrder?.toObject ? updatedOrder.toObject() : updatedOrder;
 
+      const orderChanges = buildFieldDiffs(beforeOrderSnapshot, responseOrder, [
+        { field: 'status', label: 'Order Status' },
+        { field: 'paymentStatus', label: 'Payment Status' },
+        { field: 'totalAmount', label: 'Total Amount (৳)' },
+        { field: 'deliveryCharge', label: 'Delivery Charge (৳)' },
+        { field: 'couponDiscountAmount', label: 'Discount (৳)' },
+        { field: 'warehouseId', label: 'Warehouse' },
+        { field: 'internalNote', label: 'Internal Note' },
+        { field: 'customerNote', label: 'Customer Note' },
+        { field: 'shippingAddress.fullName', label: 'Customer Name' },
+        { field: 'shippingAddress.phone', label: 'Customer Phone' },
+        { field: 'shippingAddress.street', label: 'Address' },
+        { field: 'shippingAddress.city', label: 'City' },
+      ]);
+      const orderTag = `Order #${responseOrder?.shortId || String(slug).slice(-8).toUpperCase()}`;
+
       await logStaffActivity(session, {
         action: body.status ? ACTIONS.UPDATE_ORDER_STATUS : ACTIONS.UPDATE_ORDER,
         resource: 'Order',
         resourceId: String(responseOrder?._id || slug),
         method: 'PATCH',
-        summary: `Updated Order #${responseOrder?.shortId || String(slug).slice(-8).toUpperCase()}${body.status ? ` → ${body.status}` : ''}${body.paymentStatus ? ` (Payment: ${body.paymentStatus})` : ''}`,
+        summary: formatDiffSummary(`Updated ${orderTag}`, orderChanges, `Updated ${orderTag}`),
+        changes: orderChanges,
         details: {
           shortId: responseOrder?.shortId,
-          status: body.status,
-          paymentStatus: body.paymentStatus,
-          warehouseId: body.warehouseId,
           updatedFields: Object.keys(body || {}),
         },
       });

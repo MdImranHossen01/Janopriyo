@@ -6,7 +6,7 @@ import connectToDatabase from '@/lib/db';
 import Category from '@/models/Category';
 import Product from '@/models/Product';
 import { auth } from '@/auth';
-import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
+import { logStaffActivity, buildFieldDiffs, formatDiffSummary, ACTIONS } from '@/lib/activityLogger';
 import { purgePathsForOrigins, getMotherOrigins } from '@/lib/cloudflareCache';
 
 // GET a single category
@@ -63,6 +63,7 @@ export async function PUT(
     await connectToDatabase();
 
     const query = mongoose.Types.ObjectId.isValid(slug) ? { _id: slug } : { slug };
+    const beforeCategory = await Category.findOne(query).lean();
     const updatedCategory = await Category.findOneAndUpdate(
       query,
       { $set: updateData },
@@ -78,12 +79,19 @@ export async function PUT(
     revalidatePath('/shop', 'page');
     await purgePathsForOrigins(getMotherOrigins(), ['/', '/shop']).catch(() => {});
 
+    const catChanges = buildFieldDiffs(beforeCategory as any, updatedCategory.toObject(), [
+      { field: 'name', label: 'Name' },
+      { field: 'slug', label: 'Slug' },
+      { field: 'isActive', label: 'Active' },
+    ]);
+
     await logStaffActivity(session, {
       action: ACTIONS.UPDATE_CATEGORY,
       resource: 'Category',
       resourceId: String(updatedCategory._id),
       method: 'PUT',
-      summary: `Updated category "${updatedCategory.name}"`,
+      summary: formatDiffSummary(`Updated category "${updatedCategory.name}"`, catChanges, `Updated category "${updatedCategory.name}"`),
+      changes: catChanges,
       details: { name: updatedCategory.name, updatedFields: Object.keys(updateData) },
     });
 

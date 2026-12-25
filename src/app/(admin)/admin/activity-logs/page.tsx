@@ -40,6 +40,13 @@ import { Pagination } from '@/components/ui/pagination';
 
 const ITEMS_PER_PAGE = 25;
 
+interface ActivityChangeItem {
+  field: string;
+  label: string;
+  from: unknown;
+  to: unknown;
+}
+
 interface ActivityLogItem {
   _id: string;
   userName?: string;
@@ -50,6 +57,7 @@ interface ActivityLogItem {
   resourceId?: string;
   summary?: string;
   method?: string;
+  changes?: ActivityChangeItem[];
   details?: Record<string, unknown>;
   ip?: string;
   userAgent?: string;
@@ -57,6 +65,19 @@ interface ActivityLogItem {
   success: boolean;
   errorMessage?: string;
   createdAt: string;
+}
+
+function formatChangeVal(val: unknown): string {
+  if (val === undefined || val === null || val === '') return 'Empty';
+  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
+  if (typeof val === 'number') return String(val);
+  if (typeof val === 'string') return val.length > 80 ? `${val.slice(0, 77)}...` : val;
+  try {
+    const s = JSON.stringify(val);
+    return s.length > 80 ? `${s.slice(0, 77)}...` : s;
+  } catch {
+    return String(val);
+  }
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -491,12 +512,32 @@ export default function AdminActivityLogsPage() {
                             <span className="text-[11px] text-muted-foreground font-medium">{log.resource}</span>
                           </div>
                         </TableCell>
-                        <TableCell className="align-top max-w-[320px]">
+                        <TableCell className="align-top max-w-[360px]">
                           <p className="text-xs text-foreground font-medium leading-snug">
                             {log.summary || `${log.action} on ${log.resource}${log.resourceId ? ` (${log.resourceId})` : ''}`}
                           </p>
+                          {Array.isArray(log.changes) && log.changes.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1.5">
+                              {log.changes.slice(0, 3).map((ch, idx) => (
+                                <span
+                                  key={`${ch.field}-${idx}`}
+                                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-1.5 py-0.5 text-[10px]"
+                                >
+                                  <span className="font-semibold text-muted-foreground">{ch.label}:</span>
+                                  <span className="line-through text-muted-foreground">{formatChangeVal(ch.from)}</span>
+                                  <span className="text-muted-foreground">→</span>
+                                  <span className="font-bold text-primary">{formatChangeVal(ch.to)}</span>
+                                </span>
+                              ))}
+                              {log.changes.length > 3 && (
+                                <span className="text-[10px] text-muted-foreground self-center">
+                                  +{log.changes.length - 3} more
+                                </span>
+                              )}
+                            </div>
+                          )}
                           {log.resourceId && (
-                            <span className="text-[10px] font-mono text-muted-foreground">ID: {log.resourceId}</span>
+                            <span className="text-[10px] font-mono text-muted-foreground block mt-1">ID: {log.resourceId}</span>
                           )}
                         </TableCell>
                         <TableCell className="align-top">
@@ -559,6 +600,22 @@ export default function AdminActivityLogsPage() {
                     <p className="text-xs text-foreground font-medium leading-snug">
                       {log.summary || `${log.action} on ${log.resource}`}
                     </p>
+
+                    {Array.isArray(log.changes) && log.changes.length > 0 && (
+                      <div className="space-y-1 rounded-lg border border-border bg-muted/30 p-2">
+                        {log.changes.slice(0, 3).map((ch, idx) => (
+                          <div key={`${ch.field}-${idx}`} className="flex flex-wrap items-center gap-1 text-[11px]">
+                            <span className="font-semibold text-muted-foreground">{ch.label}:</span>
+                            <span className="line-through text-muted-foreground">{formatChangeVal(ch.from)}</span>
+                            <span className="text-muted-foreground">→</span>
+                            <span className="font-bold text-primary">{formatChangeVal(ch.to)}</span>
+                          </div>
+                        ))}
+                        {log.changes.length > 3 && (
+                          <p className="text-[10px] text-muted-foreground">+{log.changes.length - 3} more change(s) — tap View</p>
+                        )}
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] text-muted-foreground border-t border-border/60">
                       <span className="flex items-center gap-1">
@@ -651,6 +708,38 @@ export default function AdminActivityLogsPage() {
                 </div>
               </div>
 
+              {Array.isArray(selectedLog.changes) && selectedLog.changes.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-xs font-semibold text-foreground">
+                    Changes Made ({selectedLog.changes.length})
+                  </span>
+                  <div className="rounded-lg border border-border overflow-hidden">
+                    <table className="w-full text-xs">
+                      <thead className="bg-muted/50 border-b border-border">
+                        <tr>
+                          <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Field</th>
+                          <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Before (From)</th>
+                          <th className="text-left px-3 py-2 font-semibold text-muted-foreground">After (To)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {selectedLog.changes.map((ch, idx) => (
+                          <tr key={`${ch.field}-${idx}`}>
+                            <td className="px-3 py-2 font-semibold text-foreground align-top">{ch.label}</td>
+                            <td className="px-3 py-2 text-muted-foreground line-through break-words align-top">
+                              {formatChangeVal(ch.from)}
+                            </td>
+                            <td className="px-3 py-2 font-bold text-primary break-words align-top">
+                              {formatChangeVal(ch.to)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
               {selectedLog.userAgent && (
                 <div>
                   <span className="text-xs text-muted-foreground">Full User Agent</span>
@@ -659,12 +748,14 @@ export default function AdminActivityLogsPage() {
               )}
 
               {selectedLog.details && Object.keys(selectedLog.details).length > 0 && (
-                <div>
-                  <span className="text-xs text-muted-foreground">Metadata / Changes (JSON)</span>
-                  <pre className="text-xs bg-muted p-3 rounded font-mono overflow-auto max-h-56 mt-1">
+                <details className="rounded-lg border border-border bg-muted/20 p-2.5">
+                  <summary className="text-xs font-medium text-muted-foreground cursor-pointer select-none">
+                    View Raw Metadata (JSON)
+                  </summary>
+                  <pre className="text-xs bg-muted p-3 rounded font-mono overflow-auto max-h-56 mt-2">
                     {JSON.stringify(selectedLog.details, null, 2)}
                   </pre>
-                </div>
+                </details>
               )}
 
               {selectedLog.errorMessage && (

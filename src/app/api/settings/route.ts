@@ -7,7 +7,7 @@ import { encrypt } from '@/lib/encryption';
 import { purgeCloudflareCache } from '@/lib/cloudflareCache';
 import { sanitizePublicSettings } from '@/lib/data-fetching';
 import { clearGoogleAuthCache } from '@/lib/googleAuthConfig';
-import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
+import { logStaffActivity, buildFieldDiffs, formatDiffSummary, ACTIONS } from '@/lib/activityLogger';
 
 // Helper to return settings without masking sensitive data or fallback to environment variables
 const getMaskedSettings = (raw: any, masked: any) => ({
@@ -307,6 +307,7 @@ export async function POST(req: NextRequest) {
 
     // Check if settings already exist
     let settings = await GlobalSettings.findOne().sort({ updatedAt: -1 });
+    const beforeSettingsSnapshot = settings ? settings.toObject({ getters: false }) : {};
     if (settings) {
       // Helper to recursively remove masked values ('********************')
       const removeMasked = (obj: any): any => {
@@ -409,11 +410,31 @@ export async function POST(req: NextRequest) {
     const updatedMasked = settings.toObject({ getters: true });
 
     const changedKeys = Object.keys(allowedBody);
+    const settingsChanges = buildFieldDiffs(beforeSettingsSnapshot, updatedRaw, [
+      { field: 'brandName', label: 'Brand Name' },
+      { field: 'deliveryChargeInsideDhaka', label: 'Inside Dhaka Delivery (৳)' },
+      { field: 'deliveryChargeOutsideDhaka', label: 'Outside Dhaka Delivery (৳)' },
+      { field: 'freeDeliveryThreshold', label: 'Free Delivery Threshold (৳)' },
+      { field: 'platformCommissionRate', label: 'Commission Rate (%)' },
+      { field: 'uiTemplates.theme', label: 'Theme' },
+      { field: 'uiTemplates.navbar', label: 'Navbar Template' },
+      { field: 'uiTemplates.footer', label: 'Footer Template' },
+      { field: 'uiTemplates.productCard', label: 'Product Card Template' },
+      { field: 'uiTemplates.logoShape', label: 'Logo Shape' },
+      { field: 'courierConfig.activeProvider', label: 'Active Courier' },
+      { field: 'paymentConfig.activeMethod', label: 'Active Payment' },
+    ]);
+
     await logStaffActivity(session, {
       action: changedKeys.includes('uiTemplates') ? ACTIONS.UPDATE_SYSTEM_DESIGN : ACTIONS.UPDATE_SETTINGS,
       resource: 'Settings',
       method: 'POST',
-      summary: `Updated settings (${changedKeys.slice(0, 5).join(', ')}${changedKeys.length > 5 ? ` +${changedKeys.length - 5} more` : ''})`,
+      summary: formatDiffSummary(
+        'Updated Settings',
+        settingsChanges,
+        `Updated settings (${changedKeys.slice(0, 5).join(', ')}${changedKeys.length > 5 ? ` +${changedKeys.length - 5} more` : ''})`
+      ),
+      changes: settingsChanges,
       details: { changedKeys },
     });
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
+import { logStaffActivity, buildFieldDiffs, formatDiffSummary, ACTIONS } from '@/lib/activityLogger';
 import connectToDatabase from '@/lib/db';
 import User from '@/models/User';
 import Order from '@/models/Order'; // Import to ensure model is registered
@@ -346,6 +346,11 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ message: 'User not found' }, { status: 404 });
     }
 
+    const beforeUserSnapshot = {
+      role: userToUpdate.role,
+      isWarehouseManager: Boolean(userToUpdate.isWarehouseManager),
+    };
+
     // Prevent changing role of super_admin (but allow toggling isWarehouseManager without changing role)
     if (hasRoleUpdate) {
       if (userToUpdate.role === 'super_admin') {
@@ -363,14 +368,23 @@ export async function PATCH(req: NextRequest) {
 
     await userToUpdate.save();
 
+    const userChanges = buildFieldDiffs(
+      beforeUserSnapshot,
+      { role: userToUpdate.role, isWarehouseManager: Boolean(userToUpdate.isWarehouseManager) },
+      [
+        { field: 'role', label: 'Role' },
+        { field: 'isWarehouseManager', label: 'Store Manager Access' },
+      ]
+    );
+    const targetLabel = userToUpdate.email || userToUpdate.name || String(userToUpdate._id);
+
     await logStaffActivity(session, {
       action: ACTIONS.UPDATE_USER_ROLE,
       resource: 'User',
       resourceId: String(userToUpdate._id),
       method: 'PATCH',
-      summary: hasRoleUpdate
-        ? `Updated ${userToUpdate.email || userToUpdate.name} role to ${role}`
-        : `Updated Store Manager flag for ${userToUpdate.email || userToUpdate.name} to ${Boolean(userToUpdate.isWarehouseManager)}`,
+      summary: formatDiffSummary(`Updated ${targetLabel}`, userChanges, `Updated user ${targetLabel}`),
+      changes: userChanges,
       details: { targetEmail: userToUpdate.email, role: userToUpdate.role, isWarehouseManager: Boolean(userToUpdate.isWarehouseManager) },
     });
 

@@ -37,6 +37,88 @@ export function parseUserAgentShort(ua?: string): string {
   return `${browser} • ${os}`;
 }
 
+export interface ActivityChange {
+  field: string;
+  label: string;
+  from: unknown;
+  to: unknown;
+}
+
+function getNestedValue(obj: any, path: string): unknown {
+  if (!obj || typeof obj !== 'object') return undefined;
+  return path.split('.').reduce((acc, part) => (acc != null ? acc[part] : undefined), obj);
+}
+
+function normalizeDiffVal(val: unknown): string {
+  if (val === undefined || val === null || val === '') return '';
+  if (typeof val === 'boolean') return val ? 'true' : 'false';
+  if (typeof val === 'number') return String(val);
+  if (typeof val === 'string') return val.trim();
+  try {
+    return JSON.stringify(val);
+  } catch {
+    return String(val);
+  }
+}
+
+function formatReadableVal(val: unknown): string {
+  if (val === undefined || val === null || val === '') return 'Empty';
+  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
+  if (typeof val === 'string') return val.length > 60 ? `${val.slice(0, 57)}...` : val;
+  if (typeof val === 'number') return String(val);
+  try {
+    const s = JSON.stringify(val);
+    return s.length > 60 ? `${s.slice(0, 57)}...` : s;
+  } catch {
+    return String(val);
+  }
+}
+
+/**
+ * Compares before & after objects across specified fields and returns only changed fields.
+ * Zero extra DB overhead: uses objects already loaded in the route handler.
+ */
+export function buildFieldDiffs(
+  beforeObj: Record<string, any> | null | undefined,
+  afterObj: Record<string, any> | null | undefined,
+  fields: Array<{ field: string; label: string }>
+): ActivityChange[] {
+  const changes: ActivityChange[] = [];
+  for (const { field, label } of fields) {
+    const fromVal = getNestedValue(beforeObj, field);
+    const toVal = getNestedValue(afterObj, field);
+    if (normalizeDiffVal(fromVal) !== normalizeDiffVal(toVal)) {
+      changes.push({
+        field,
+        label,
+        from: fromVal ?? null,
+        to: toVal ?? null,
+      });
+    }
+  }
+  return changes;
+}
+
+/**
+ * Builds a concise human-readable summary from structured field diffs.
+ * Example: "Order #2094ACAE: Order Status (Pending → Paid), Payment Status (Pending → Paid)"
+ */
+export function formatDiffSummary(
+  prefix: string,
+  changes: ActivityChange[],
+  fallback?: string
+): string {
+  if (!changes || changes.length === 0) {
+    return fallback || prefix;
+  }
+  const top = changes
+    .slice(0, 3)
+    .map((c) => `${c.label}: ${formatReadableVal(c.from)} → ${formatReadableVal(c.to)}`)
+    .join(' | ');
+  const extra = changes.length > 3 ? ` (+${changes.length - 3} more)` : '';
+  return `${prefix} — ${top}${extra}`;
+}
+
 export interface LogActionParams {
   userId?: string;
   userName?: string;
@@ -47,6 +129,7 @@ export interface LogActionParams {
   resourceId?: string;
   summary?: string;
   method?: string;
+  changes?: ActivityChange[];
   details?: Record<string, unknown>;
   success?: boolean;
   errorMessage?: string;
@@ -85,6 +168,7 @@ export async function logActivity(params: LogActionParams): Promise<void> {
       resourceId: params.resourceId,
       summary: params.summary,
       method: params.method,
+      changes: params.changes && params.changes.length > 0 ? params.changes : undefined,
       details: params.details,
       ip,
       userAgent,
