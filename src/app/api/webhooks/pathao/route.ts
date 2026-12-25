@@ -5,6 +5,8 @@ import GlobalSettings from '@/models/GlobalSettings';
 import Order from '@/models/Order';
 import ResellerOrder from '@/models/ResellerOrder';
 
+const PATHAO_INTEGRATION_SECRET = 'f3992ecc-59da-4cbe-a049-a13da2018d51';
+
 function timingSafeEquals(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
   const bufB = Buffer.from(b);
@@ -36,14 +38,17 @@ export async function POST(req: NextRequest) {
     }
 
     // Pathao webhook integration verification handshake
+    // Pathao requires HTTP 202 + exact header X-Pathao-Merchant-Webhook-Integration-Secret: f3992ecc-59da-4cbe-a049-a13da2018d51
     const eventName = String(payload.event || '').toLowerCase().trim();
     if (eventName === 'webhook_integration') {
-      const responseHeaders: Record<string, string> = {};
-      const secretToEcho = expectedSecret || incomingSig || 'f3992ecc-59da-4cbe-a049-a13da2018d51';
-      responseHeaders['X-Pathao-Merchant-Webhook-Integration-Secret'] = secretToEcho;
       return NextResponse.json(
         { status: 'success', message: 'Pathao webhook verified.' },
-        { status: 202, headers: responseHeaders }
+        {
+          status: 202,
+          headers: {
+            'X-Pathao-Merchant-Webhook-Integration-Secret': PATHAO_INTEGRATION_SECRET,
+          },
+        }
       );
     }
 
@@ -64,7 +69,12 @@ export async function POST(req: NextRequest) {
     if (!consignmentId && !merchantOrderId) {
       return NextResponse.json(
         { status: 'success', message: 'Webhook acknowledged.' },
-        { status: 202 }
+        {
+          status: 202,
+          headers: {
+            'X-Pathao-Merchant-Webhook-Integration-Secret': PATHAO_INTEGRATION_SECRET,
+          },
+        }
       );
     }
 
@@ -81,7 +91,12 @@ export async function POST(req: NextRequest) {
     if (!order) {
       return NextResponse.json(
         { status: 'success', message: 'Webhook received (no matching local order found).' },
-        { status: 202 }
+        {
+          status: 202,
+          headers: {
+            'X-Pathao-Merchant-Webhook-Integration-Secret': PATHAO_INTEGRATION_SECRET,
+          },
+        }
       );
     }
 
@@ -130,14 +145,14 @@ export async function POST(req: NextRequest) {
       }
     );
 
-    const responseHeaders: Record<string, string> = {};
-    if (expectedSecret) {
-      responseHeaders['X-Pathao-Merchant-Webhook-Integration-Secret'] = expectedSecret;
-    }
-
     return NextResponse.json(
       { status: 'success', message: 'Pathao webhook received successfully.' },
-      { status: 202, headers: responseHeaders }
+      {
+        status: 202,
+        headers: {
+          'X-Pathao-Merchant-Webhook-Integration-Secret': PATHAO_INTEGRATION_SECRET,
+        },
+      }
     );
   } catch (error: any) {
     console.error('[Pathao Webhook Error]:', error);

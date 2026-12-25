@@ -560,8 +560,11 @@ export async function POST(req: NextRequest) {
       const rawProv = String(body.provider || 'steadfast').toLowerCase();
       const targetProvider: CourierProviderKey =
         rawProv === 'pathao' || rawProv === 'redx' ? rawProv : 'steadfast';
-      const prefix = targetProvider === 'pathao' ? 'ptwh_' : targetProvider === 'redx' ? 'rxwh_' : 'sfwh_';
-      const newToken = `${prefix}${crypto.randomBytes(24).toString('hex')}`;
+      const prefix = targetProvider === 'pathao' ? 'PtWh#' : targetProvider === 'redx' ? 'rxwh_' : 'sfwh_';
+      const newToken =
+        targetProvider === 'pathao'
+          ? `${prefix}${crypto.randomBytes(16).toString('hex')}A9!`
+          : `${prefix}${crypto.randomBytes(24).toString('hex')}`;
       const fieldKey =
         targetProvider === 'pathao'
           ? 'pathaoWebhookSecret'
