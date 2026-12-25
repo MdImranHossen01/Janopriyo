@@ -58,23 +58,6 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     },
   ];
 
-  if (logoSrc !== '/icon-512x512.png') {
-    icons.push(
-      {
-        src: '/icon-512x512.png',
-        sizes: '192x192',
-        type: 'image/png',
-        purpose: 'any',
-      },
-      {
-        src: '/icon-512x512.png',
-        sizes: '512x512',
-        type: 'image/png',
-        purpose: 'maskable',
-      }
-    );
-  }
-
   return {
     id: '/',
     name: brandName,
