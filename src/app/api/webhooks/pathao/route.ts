@@ -102,11 +102,26 @@ export async function POST(req: NextRequest) {
 
     const normalized = rawStatus.toLowerCase().replace(/[-_]/g, ' ').trim();
     const existingShipping = order.shippingDetails || ({} as any);
+    const existingUpdates: any[] = Array.isArray(existingShipping.trackingUpdates)
+      ? [...existingShipping.trackingUpdates]
+      : [];
+    const pathaoMsg = String(payload.reason || payload.message || rawStatus || '').trim();
+    if (pathaoMsg) {
+      const lastEntry = existingUpdates[existingUpdates.length - 1];
+      if (!lastEntry || lastEntry.message !== pathaoMsg) {
+        existingUpdates.push({
+          message: pathaoMsg.slice(0, 240),
+          status: rawStatus || undefined,
+          timestamp: new Date(),
+        });
+      }
+    }
     order.shippingDetails = {
       ...existingShipping,
       courierName: existingShipping.courierName || 'Pathao',
       ...(consignmentId ? { consignmentId } : {}),
       ...(rawStatus ? { courierStatus: rawStatus } : {}),
+      trackingUpdates: existingUpdates.slice(-20),
     };
 
     if (

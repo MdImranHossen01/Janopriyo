@@ -78,11 +78,26 @@ export async function POST(req: NextRequest) {
 
     const normalized = rawStatus.toLowerCase();
     const existingShipping = order.shippingDetails || ({} as any);
+    const existingUpdates: any[] = Array.isArray(existingShipping.trackingUpdates)
+      ? [...existingShipping.trackingUpdates]
+      : [];
+    const noteText = trackingMessage || (rawStatus ? `Status updated: ${rawStatus}` : '');
+    if (noteText) {
+      const lastEntry = existingUpdates[existingUpdates.length - 1];
+      if (!lastEntry || lastEntry.message !== noteText || lastEntry.status !== rawStatus) {
+        existingUpdates.push({
+          message: noteText.slice(0, 240),
+          status: rawStatus || undefined,
+          timestamp: new Date(),
+        });
+      }
+    }
     order.shippingDetails = {
       ...existingShipping,
       courierName: existingShipping.courierName || 'Steadfast',
       ...(consignmentId ? { consignmentId } : {}),
       ...(rawStatus ? { courierStatus: rawStatus } : {}),
+      trackingUpdates: existingUpdates.slice(-20),
     };
 
     if (normalized === 'delivered' || normalized === 'partial_delivered' || normalized === 'partial delivered') {

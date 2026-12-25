@@ -205,6 +205,7 @@ export async function POST(req: NextRequest) {
             trackingId: response.tracking_code?.toString(),
             trackingUrl: response.tracking_url,
             courierStatus: response.status || 'Pending',
+            deliveryNote: shippingData.note,
           };
 
           if (['Confirmed', 'Paid', 'Order Placed'].includes(order.status)) {

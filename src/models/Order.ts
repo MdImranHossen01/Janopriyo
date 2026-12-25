@@ -65,6 +65,12 @@ export interface IOrder extends Document {
     consignmentId?: string;
     trackingUrl?: string;
     courierStatus?: string;
+    deliveryNote?: string;
+    trackingUpdates?: {
+      message: string;
+      status?: string;
+      timestamp: Date;
+    }[];
   };
   warehouseId?: string;
   warehouseName?: string;
@@ -170,6 +176,14 @@ const OrderSchema: Schema<IOrder> = new Schema(
       consignmentId: { type: String },
       trackingUrl: { type: String },
       courierStatus: { type: String },
+      deliveryNote: { type: String },
+      trackingUpdates: [
+        {
+          message: { type: String, required: true },
+          status: { type: String },
+          timestamp: { type: Date, default: Date.now },
+        },
+      ],
     },
     warehouseId: { type: String, index: true },
     warehouseName: { type: String },

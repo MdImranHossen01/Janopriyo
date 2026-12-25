@@ -201,6 +201,7 @@ export async function POST(
           consignmentId: result.consignment_id,
           trackingUrl: result.tracking_url,
           courierStatus: result.status,
+          deliveryNote: shippingData.note,
         };
         
         order.status = 'Ready for Delivery';

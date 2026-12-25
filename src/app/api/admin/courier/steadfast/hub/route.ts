@@ -494,31 +494,48 @@ export async function GET(req: NextRequest) {
       }
 
       const recentOrders = await Order.find(shipMatch)
-        .select('_id shortId status paymentStatus totalAmount createdAt shippingAddress.fullName shippingAddress.phone shippingDetails')
+        .select('_id shortId status paymentStatus totalAmount createdAt systemNote shippingAddress.fullName shippingAddress.phone shippingDetails')
         .sort({ createdAt: -1 })
         .limit(50)
         .lean();
 
-      const shipments = (recentOrders as any[]).map((o) => ({
-        orderId: String(o._id),
-        shortId: o.shortId || String(o._id).slice(-8).toUpperCase(),
-        customerName: o.shippingAddress?.fullName || 'Customer',
-        phone: o.shippingAddress?.phone || '',
-        consignmentId: String(o.shippingDetails?.consignmentId || ''),
-        trackingId: String(o.shippingDetails?.trackingId || ''),
-        trackingUrl:
-          o.shippingDetails?.trackingUrl ||
-          (provider === 'steadfast' && o.shippingDetails?.trackingId
-            ? `https://steadfast.com.bd/t/${o.shippingDetails.trackingId}`
-            : provider === 'redx' && o.shippingDetails?.trackingId
-            ? `https://redx.com.bd/track-parcel/?trackingId=${o.shippingDetails.trackingId}`
-            : ''),
-        courierStatus: o.shippingDetails?.courierStatus || o.status || 'pending',
-        orderStatus: o.status,
-        codAmount: o.paymentStatus === 'Paid' ? 0 : Number(o.totalAmount) || 0,
-        totalAmount: Number(o.totalAmount) || 0,
-        createdAt: o.createdAt,
-      }));
+      const shipments = (recentOrders as any[]).map((o) => {
+        const updates = Array.isArray(o.shippingDetails?.trackingUpdates)
+          ? o.shippingDetails.trackingUpdates
+          : [];
+        const latestUpdate = updates.length > 0 ? updates[updates.length - 1] : null;
+        const legacyLines = String(o.systemNote || '')
+          .split('\n')
+          .map((l) => l.trim())
+          .filter((l) => /^\[(Steadfast|Pathao|RedX)\]/i.test(l));
+        const latestTrackingNote =
+          latestUpdate?.message ||
+          (legacyLines.length > 0 ? legacyLines[legacyLines.length - 1] : '');
+
+        return {
+          orderId: String(o._id),
+          shortId: o.shortId || String(o._id).slice(-8).toUpperCase(),
+          customerName: o.shippingAddress?.fullName || 'Customer',
+          phone: o.shippingAddress?.phone || '',
+          consignmentId: String(o.shippingDetails?.consignmentId || ''),
+          trackingId: String(o.shippingDetails?.trackingId || ''),
+          trackingUrl:
+            o.shippingDetails?.trackingUrl ||
+            (provider === 'steadfast' && o.shippingDetails?.trackingId
+              ? `https://steadfast.com.bd/t/${o.shippingDetails.trackingId}`
+              : provider === 'redx' && o.shippingDetails?.trackingId
+              ? `https://redx.com.bd/track-parcel/?trackingId=${o.shippingDetails.trackingId}`
+              : ''),
+          courierStatus: o.shippingDetails?.courierStatus || o.status || 'pending',
+          orderStatus: o.status,
+          deliveryNote: o.shippingDetails?.deliveryNote || '',
+          latestTrackingNote,
+          trackingUpdates: updates.slice(-5),
+          codAmount: o.paymentStatus === 'Paid' ? 0 : Number(o.totalAmount) || 0,
+          totalAmount: Number(o.totalAmount) || 0,
+          createdAt: o.createdAt,
+        };
+      });
 
       return NextResponse.json({
         accountId: targetAccount.id,

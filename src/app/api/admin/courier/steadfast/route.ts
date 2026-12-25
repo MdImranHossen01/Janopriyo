@@ -135,7 +135,8 @@ export async function POST(req: NextRequest) {
           consignmentId: response.consignment_id?.toString(),
           trackingId: response.tracking_code?.toString(),
           trackingUrl: response.tracking_code ? `https://steadfast.com.bd/t/${response.tracking_code}` : undefined,
-          courierStatus: response.status
+          courierStatus: response.status,
+          deliveryNote: payload.note
         };
 
         // Progress status if it was just 'Confirmed' or 'Paid'

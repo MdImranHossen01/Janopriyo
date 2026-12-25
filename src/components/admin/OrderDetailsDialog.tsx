@@ -1168,6 +1168,57 @@ export default function OrderDetailsDialog({
                         )}
                     </div>
                   )}
+
+                  {/* Delivery Note sent to Courier */}
+                  {order.shippingDetails.deliveryNote && (
+                    <div className="pt-2 border-t border-primary/10 space-y-0.5">
+                      <p className="text-[11px] font-semibold text-muted-foreground">Delivery Note (Sent to Courier)</p>
+                      <p className="text-xs text-foreground break-words bg-background/60 rounded-md px-2.5 py-1.5 border border-border/60">
+                        {order.shippingDetails.deliveryNote}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Real-Time Courier Tracking Updates / Rider Notes */}
+                  {(() => {
+                    const structuredUpdates: Array<{ message: string; status?: string; timestamp?: string }> =
+                      Array.isArray(order.shippingDetails.trackingUpdates) ? order.shippingDetails.trackingUpdates : [];
+                    const legacyUpdates: Array<{ message: string; status?: string; timestamp?: string }> =
+                      structuredUpdates.length === 0
+                        ? String(order.systemNote || '')
+                            .split('\n')
+                            .map((line) => line.trim())
+                            .filter((line) => /^\[(Steadfast|Pathao|RedX)\]/i.test(line))
+                            .map((message) => ({ message }))
+                        : [];
+                    const allUpdates = [...structuredUpdates, ...legacyUpdates];
+                    if (allUpdates.length === 0) return null;
+                    return (
+                      <div className="pt-2 border-t border-primary/10 space-y-1.5">
+                        <p className="text-[11px] font-bold text-primary">
+                          Courier Tracking Updates ({allUpdates.length})
+                        </p>
+                        <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                          {[...allUpdates].reverse().map((u, idx) => (
+                            <div
+                              key={idx}
+                              className="rounded-md border border-border/70 bg-background/80 px-2.5 py-1.5 text-xs space-y-0.5"
+                            >
+                              <p className="text-foreground font-medium break-words">{u.message}</p>
+                              {(u.status || u.timestamp) && (
+                                <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                                  {u.status ? <span className="capitalize font-semibold">{u.status}</span> : <span />}
+                                  {u.timestamp && (
+                                    <span>{new Date(u.timestamp).toLocaleString()}</span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">

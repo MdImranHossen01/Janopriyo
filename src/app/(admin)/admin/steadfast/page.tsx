@@ -1220,10 +1220,18 @@ export default function SteadfastHubPage() {
                                         <TableCell className="text-xs font-bold text-right">
                                           ৳{Math.round(s.codAmount).toLocaleString()}
                                         </TableCell>
-                                        <TableCell>
+                                        <TableCell className="max-w-[260px] whitespace-normal break-words">
                                           <Badge variant="outline" className="text-[10px] capitalize">
                                             {s.courierStatus}
                                           </Badge>
+                                          {(s.latestTrackingNote || s.deliveryNote) && (
+                                            <p
+                                              className="text-[11px] text-muted-foreground mt-1 line-clamp-2 break-words"
+                                              title={s.latestTrackingNote || s.deliveryNote}
+                                            >
+                                              {s.latestTrackingNote || `Note: ${s.deliveryNote}`}
+                                            </p>
+                                          )}
                                         </TableCell>
                                         <TableCell className="text-[11px] text-muted-foreground whitespace-nowrap">
                                           {s.createdAt ? new Date(s.createdAt).toLocaleDateString() : '—'}
@@ -1302,6 +1310,17 @@ export default function SteadfastHubPage() {
                                         </button>
                                       </div>
                                     </div>
+
+                                    {(s.latestTrackingNote || s.deliveryNote) && (
+                                      <div className="rounded-lg border border-border/70 bg-muted/20 px-2.5 py-1.5 text-[11px] space-y-0.5">
+                                        <span className="text-[10px] font-semibold text-primary">
+                                          {s.latestTrackingNote ? 'Latest Courier Update' : 'Delivery Note'}
+                                        </span>
+                                        <p className="text-foreground break-words leading-snug">
+                                          {s.latestTrackingNote || s.deliveryNote}
+                                        </p>
+                                      </div>
+                                    )}
 
                                     <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border">
                                       <span className="text-[11px] text-muted-foreground">

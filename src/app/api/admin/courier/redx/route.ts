@@ -214,6 +214,7 @@ export async function POST(req: NextRequest) {
             trackingId: response.tracking_code?.toString(),
             trackingUrl: response.tracking_url || `https://redx.com.bd/track-parcel/?trackingId=${response.tracking_code}`,
             courierStatus: response.status || 'Pending',
+            deliveryNote: shippingData.note,
           };
 
           if (['Confirmed', 'Paid', 'Order Placed'].includes(order.status)) {
