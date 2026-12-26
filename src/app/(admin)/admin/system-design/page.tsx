@@ -565,7 +565,7 @@ export default function SuperConfigPage() {
                        <SelectValue />
                      </SelectTrigger>
                      <SelectContent className="rounded-xl">
-                       {TEMPLATE_OPTIONS.map(o => (
+                       {(template.id === 'productCard' ? [...TEMPLATE_OPTIONS, 'v8'] : TEMPLATE_OPTIONS).map(o => (
                          <SelectItem key={o} value={o} className="rounded-lg">
                            {`Version ${o.toUpperCase()}`}
                          </SelectItem>
