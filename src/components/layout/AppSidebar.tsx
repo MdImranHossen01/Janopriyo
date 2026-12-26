@@ -121,7 +121,7 @@ const data = {
         },
         {
           title: "Courier Hub",
-          url: "/admin/steadfast",
+          url: "/admin/courier-hub",
         },
         {
           title: "Abandoned Carts",
@@ -555,7 +555,7 @@ function NavMain({
   const isWarehouseManager = role === 'store_manager';
   const isLimitedStaff = role === 'manager' || role === 'moderator';
   const allowedPrefixes = isWarehouseManager
-    ? ["/admin/orders", "/admin/steadfast"]
+    ? ["/admin/orders", "/admin/courier-hub"]
     : [
         "/admin/dashboard",
         "/admin/products",
@@ -565,7 +565,7 @@ function NavMain({
         "/admin/upcoming-expiry",
         "/admin/low-stock",
         "/admin/orders",
-        "/admin/steadfast",
+        "/admin/courier-hub",
         "/admin/offers",
         "/admin/chalans",
         "/admin/bills",

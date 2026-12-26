@@ -2085,7 +2085,7 @@ export function ProductForm({ initialData, isReseller = false }: ProductFormProp
               {!isReseller && (
                 <div className="pt-3 border-t border-border space-y-1.5">
                   <Label htmlFor="product-warehouse" className="text-xs font-bold">
-                    Warehouse / Steadfast Account
+                    Warehouse / Store
                   </Label>
                   <select
                     id="product-warehouse"

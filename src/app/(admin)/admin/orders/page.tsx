@@ -1537,9 +1537,9 @@ function OrdersContent() {
                               <span className="font-bold text-foreground flex items-center gap-1.5">
                                 <Truck className="h-3.5 w-3.5 text-primary shrink-0" />
                                 {order.shippingDetails.courierName || 'Courier'}
-                                {order.shippingDetails.courierAccountName && (
+                                {(order.shippingDetails.courierAccountName || order.warehouseName) && (
                                   <span className="text-[10px] font-semibold text-muted-foreground">
-                                    ({order.shippingDetails.courierAccountName})
+                                    ({order.shippingDetails.courierAccountName || order.warehouseName})
                                   </span>
                                 )}
                               </span>
@@ -1624,10 +1624,16 @@ function OrdersContent() {
                             })()}
                           </div>
                         ) : (
-                          <div className="mt-0.5 flex items-center">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 px-1.5 py-0.2 rounded border border-slate-200 dark:border-zinc-700">
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-muted text-muted-foreground px-1.5 py-0.2 rounded border border-border">
                               <span>🏢 Mother Shop</span>
                             </span>
+                            {(order.warehouseName || order.shippingDetails?.courierAccountName) && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-primary/10 border border-primary/20 text-[10px] font-bold text-primary">
+                                <Warehouse className="h-3 w-3 shrink-0" />
+                                {order.warehouseName || order.shippingDetails?.courierAccountName}
+                              </span>
+                            )}
                           </div>
                         )}
                         {/* Customer Note */}

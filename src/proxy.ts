@@ -258,8 +258,8 @@ const authProxy = auth(async (req) => {
       const isAllowedForWarehouseManager =
         nextUrl.pathname === "/admin/orders" ||
         nextUrl.pathname.startsWith("/admin/orders/") ||
-        nextUrl.pathname === "/admin/steadfast" ||
-        nextUrl.pathname.startsWith("/admin/steadfast/");
+        nextUrl.pathname === "/admin/courier-hub" ||
+        nextUrl.pathname.startsWith("/admin/courier-hub/");
       if (!isAllowedForWarehouseManager) {
         return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/orders"));
       }
@@ -275,7 +275,7 @@ const authProxy = auth(async (req) => {
         "/admin/upcoming-expiry",
         "/admin/low-stock",
         "/admin/orders",
-        "/admin/steadfast",
+        "/admin/courier-hub",
         "/admin/offers",
         "/admin/chalans",
         "/admin/bills",
