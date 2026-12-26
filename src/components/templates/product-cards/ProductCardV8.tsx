@@ -234,10 +234,14 @@ export default function ProductCardV8({ product: initialProduct, isFlashSale, pr
   };
 
   return (
-    <div className="group relative h-full flex flex-col pt-9 sm:pt-11 pb-2 font-body">
+    <div
+      className="group relative h-full flex flex-col pt-5 sm:pt-6 pb-1 font-body"
+      data-aos="fade-up"
+      suppressHydrationWarning
+    >
       <div className="relative flex-1 flex flex-col bg-card text-card-foreground rounded-xl p-3 sm:p-4 border border-border/50 shadow-[0_1px_3px_rgba(0,0,0,0.12),0_1px_2px_rgba(0,0,0,0.24)] transition-all duration-200 ease-in-out">
-        {/* Floating Image Container (lifts 40px up on hover with deep shadow, stays lifted on mobile) */}
-        <div className="relative aspect-[4/5] w-full rounded-lg overflow-hidden bg-muted transition-all duration-200 ease-in-out -translate-y-7 lg:translate-y-0 lg:group-hover:-translate-y-11 shadow-[0_19px_38px_rgba(0,0,0,0.30),0_15px_12px_rgba(0,0,0,0.22)] lg:shadow-none lg:group-hover:shadow-[0_19px_38px_rgba(0,0,0,0.30),0_15px_12px_rgba(0,0,0,0.22)]">
+        {/* Floating Image Container (lifts smoothly up on hover with deep shadow, stays lifted on mobile) */}
+        <div className="relative aspect-[4/5] w-full rounded-lg overflow-hidden bg-muted transition-all duration-200 ease-in-out -translate-y-5 lg:translate-y-0 lg:group-hover:-translate-y-8 shadow-[0_19px_38px_rgba(0,0,0,0.30),0_15px_12px_rgba(0,0,0,0.22)] lg:shadow-none lg:group-hover:shadow-[0_19px_38px_rgba(0,0,0,0.30),0_15px_12px_rgba(0,0,0,0.22)]">
           <Link prefetch={true} href={`/product/${product.slug}`} className="relative block h-full w-full">
             <Image
               src={product.images?.[0] || '/placeholder.png'}
@@ -309,7 +313,7 @@ export default function ProductCardV8({ product: initialProduct, isFlashSale, pr
         <div className="flex-1 flex flex-col items-center text-center px-0">
           <Link prefetch={true} href={`/product/${product.slug}`} className="w-full">
             <h3
-              className="text-[11px] sm:text-[13px] font-semibold leading-snug tracking-tight text-foreground group-hover:text-primary transition-colors line-clamp-2 min-h-[2.6em] w-full mb-1.5"
+              className="text-[11px] sm:text-[13px] font-semibold leading-snug tracking-tight text-foreground group-hover:text-primary transition-colors line-clamp-2 min-h-[2.6em] w-full mb-1"
               title={product.name}
             >
               {product.name}
@@ -317,21 +321,19 @@ export default function ProductCardV8({ product: initialProduct, isFlashSale, pr
           </Link>
 
           {cleanDescription ? (
-            <p className="text-[11px] sm:text-xs text-muted-foreground leading-relaxed line-clamp-3 min-h-[3.6em] mb-3 w-full">
+            <p className="text-[11px] sm:text-xs text-muted-foreground leading-relaxed line-clamp-2 mb-2 w-full">
               {cleanDescription}
             </p>
           ) : (product.numReviews || 0) > 0 ? (
-            <div className="flex items-center justify-center gap-1 min-h-[2.4em] mb-3">
+            <div className="flex items-center justify-center gap-1 mb-2">
               <RatingStars rating={product.ratings || 0} starClassName="h-3 w-3" />
               <span className="text-[11px] text-muted-foreground font-medium">({product.numReviews})</span>
             </div>
-          ) : (
-            <div className="min-h-[1.2em] mb-2" />
-          )}
+          ) : null}
         </div>
 
         {/* Card Footer: Price Left + Circular Add-to-Cart Button Right */}
-        <div className="mt-auto pt-4 pb-1 border-t border-border flex items-center justify-between gap-2">
+        <div className="mt-auto pt-2.5 pb-0.5 border-t border-border flex items-center justify-between gap-2">
           <div className="flex flex-col min-w-0">
             <span className="text-base sm:text-lg font-bold text-foreground leading-tight">
               ৳{Math.round(hasDiscount && product.salePrice ? product.salePrice : product.price).toLocaleString()}
