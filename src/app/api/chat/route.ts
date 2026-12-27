@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import mongoose from 'mongoose';
-import { getCachedSettings } from '@/lib/data-fetching';
+import dbConnect from '@/lib/db';
+import GlobalSettings from '@/models/GlobalSettings';
 import { retrieveRelevantContext } from '@/services/ragService';
 import { getChatResponse } from '@/services/geminiService';
 import { auth } from '@/auth';
@@ -12,12 +13,16 @@ const MAX_CONTENT_LENGTH = 2000;
 export async function POST(req: NextRequest) {
   try {
     const session = await auth();
-    // Fetch global AI configuration
-    const settings = await getCachedSettings();
+    // Fetch raw AI configuration directly from DB (getCachedSettings strips secret keys)
+    await dbConnect();
+    const settings: any = await GlobalSettings.findOne()
+      .sort({ updatedAt: -1 })
+      .select('aiConfig deliveryChargeInsideDhaka deliveryChargeOutsideDhaka')
+      .lean();
     const aiConfig = settings?.aiConfig || {};
-    
-    const apiKey = aiConfig.geminiApiKey || process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-    const openRouterApiKey = (aiConfig as any).openRouterApiKey || process.env.OPENROUTER_API_KEY || '';
+
+    const apiKey = aiConfig.geminiApiKey?.trim() || '';
+    const openRouterApiKey = aiConfig.openRouterApiKey?.trim() || '';
 
     if (!apiKey && !openRouterApiKey) {
       console.error('AI Keys (Gemini / OpenRouter) are missing');

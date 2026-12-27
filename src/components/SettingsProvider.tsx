@@ -29,6 +29,7 @@ interface SettingsContextType {
     logoShape?: 'square' | 'rounded';
   };
   aiConfig?: {
+    enabled?: boolean;
     geminiApiKey?: string;
     openRouterApiKey?: string;
   };
