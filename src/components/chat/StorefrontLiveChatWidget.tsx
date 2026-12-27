@@ -45,6 +45,7 @@ interface StorefrontLiveChatWidgetProps {
   pusherCluster?: string;
   supportOnline?: boolean;
   side?: 'right' | 'left';
+  inline?: boolean;
 }
 
 export function StorefrontLiveChatWidget({
@@ -54,6 +55,7 @@ export function StorefrontLiveChatWidget({
   pusherCluster = 'ap2',
   supportOnline = true,
   side = 'right',
+  inline = false,
 }: StorefrontLiveChatWidgetProps) {
   const { data: session } = useSession();
   const loggedInUser = session?.user as any;
@@ -318,9 +320,13 @@ export function StorefrontLiveChatWidget({
   return (
     <div
       className={
-        side === 'left'
+        inline
+          ? open
+            ? 'fixed bottom-24 right-3 md:bottom-6 md:right-4 z-[60]'
+            : 'relative'
+          : side === 'left'
           ? 'fixed bottom-20 left-2 md:bottom-4 md:left-2 z-50'
-          : 'fixed bottom-12 right-2 md:bottom-12 md:right-2 z-50'
+          : 'fixed bottom-[136px] right-3 md:bottom-[68px] md:right-4 z-50'
       }
     >
       {open ? (
@@ -471,9 +477,15 @@ export function StorefrontLiveChatWidget({
         </div>
       ) : (
         <div className={`relative flex items-center gap-2 ${side === 'left' ? 'flex-row-reverse' : 'flex-row'}`}>
-          {/* Proactive Scroll Prompt Bubble */}
+          {/* Proactive Scroll Prompt Bubble — positioned absolutely in inline mode so the icon stays perfectly centered */}
           {showScrollPrompt && !promptDismissed && (
-            <div className="flex items-center gap-1.5 rounded-full border border-border bg-card text-card-foreground shadow-xl px-3 py-1.5 text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-300 whitespace-nowrap">
+            <div
+              className={`${
+                inline
+                  ? 'absolute right-full mr-2.5 top-1/2 -translate-y-1/2'
+                  : ''
+              } flex items-center gap-1.5 rounded-full border border-border bg-card text-card-foreground shadow-xl px-3 py-1.5 text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-300 whitespace-nowrap`}
+            >
               <button
                 type="button"
                 onClick={handleOpenChat}
@@ -511,10 +523,10 @@ export function StorefrontLiveChatWidget({
             <button
               type="button"
               onClick={handleOpenChat}
-              className="relative h-10 w-10 rounded-full bg-primary text-primary-foreground shadow-lg hover:scale-105 transition-transform flex items-center justify-center cursor-pointer"
+              className="relative h-10 w-10 md:h-12 md:w-12 rounded-full bg-primary text-primary-foreground border-2 border-background shadow-2xl hover:scale-105 transition-transform flex items-center justify-center cursor-pointer"
               aria-label={isSupportOnline ? 'Customer Support Online - Open Live Chat' : 'Customer Support Offline - Leave a Message'}
             >
-              <Headset className="h-5 w-5" />
+              <Headset className="h-5 w-5 md:h-6 md:w-6" />
               {/* Unread Reply Counter Badge (when minimized) */}
               {unreadReplies > 0 && (
                 <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center shadow">
