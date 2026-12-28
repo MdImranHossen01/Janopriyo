@@ -1387,9 +1387,9 @@ export default function UnifiedInboxPage() {
   };
 
   return (
-    <div className="flex flex-col gap-1.5 h-[calc(100dvh-3.75rem)] lg:h-[calc(100vh-4.25rem)] min-h-[460px]">
+    <div className="flex flex-col gap-1.5 -mx-[2px] md:-mx-4 lg:mx-0 h-[calc(100dvh-3.75rem)] lg:h-[calc(100vh-4.25rem)] min-h-[460px]">
       {/* Top Bar (hidden on mobile when a chat is open for full-screen native chat feel) */}
-      <div className={`${activeConv ? 'hidden lg:flex' : 'flex'} flex-wrap items-center justify-between gap-1.5`}>
+      <div className={`${activeConv ? 'hidden lg:flex' : 'flex'} flex-wrap items-center justify-between gap-1.5 px-2 lg:px-0`}>
         <h1 className="text-base sm:text-lg font-bold tracking-tight flex items-center gap-1.5 min-w-0">
           <MessageSquare className="h-4 w-4 text-primary shrink-0" />
           Unified Inbox
@@ -1447,7 +1447,7 @@ export default function UnifiedInboxPage() {
         className={`${
           activeConv
             ? 'fixed inset-x-0 top-14 bottom-0 z-20 rounded-none border-0 lg:static lg:inset-auto lg:flex-1 lg:min-h-0 lg:rounded-xl lg:border'
-            : 'flex-1 min-h-0 rounded-xl border'
+            : 'flex-1 min-h-0 rounded-none border-x-0 border-y lg:rounded-xl lg:border'
         } flex flex-col border-border bg-card overflow-hidden`}
       >
         {/* Meta Business Suite Style Top Channel Tabs */}
