@@ -5,6 +5,7 @@ import Reseller from '@/models/Reseller';
 import User from '@/models/User';
 import { normalizePhoneNumber } from '@/lib/utils';
 import { seedResellerLedgerAccounts, seedDefaultTransactionCategories } from '@/lib/ledgerHelper';
+import { sanitizeFbc, buildValidFbcFromUrl } from '@/lib/facebook-capi';
 
 export async function POST(request: NextRequest) {
   try {
@@ -126,6 +127,18 @@ export async function POST(request: NextRequest) {
     const resolvedContactPerson = contactPerson || customPickupAddress?.contactPerson || name || session?.user?.name || storeName;
     const resolvedPickupPhone = pickupPhone || customPickupAddress?.phone || phone;
 
+    const eventSourceUrl = request.headers.get('referer') || '';
+    const clientIp =
+      request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
+      request.headers.get('x-real-ip') ||
+      '';
+    const clientUserAgent = request.headers.get('user-agent') || '';
+    const fbp = request.cookies.get('_fbp')?.value || '';
+    const fbc =
+      sanitizeFbc(request.cookies.get('_fbc')?.value) ||
+      buildValidFbcFromUrl(eventSourceUrl) ||
+      '';
+
     const newReseller = await Reseller.create({
       userId: targetUserId,
       storeName,
@@ -148,6 +161,14 @@ export async function POST(request: NextRequest) {
       },
       subscriptionPlan: subscriptionPlan || {},
       manualPaymentDetails: manualPaymentDetails || {},
+      metaTracking: {
+        fbp,
+        fbc,
+        clientIp,
+        clientUserAgent,
+        eventSourceUrl,
+        purchaseEventSent: false,
+      },
     });
 
     // Seed default ledger accounts (Bank, Cash, AP, AR) and default categories

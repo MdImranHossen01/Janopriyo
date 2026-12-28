@@ -105,6 +105,15 @@ export interface IReseller extends Document {
     transactionId?: string;
     amount?: number;
   };
+  metaTracking?: {
+    fbp?: string;
+    fbc?: string;
+    clientIp?: string;
+    clientUserAgent?: string;
+    eventSourceUrl?: string;
+    purchaseEventSent?: boolean;
+    purchaseEventSentAt?: Date;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -207,6 +216,18 @@ const ResellerSchema: Schema<IReseller> = new Schema(
         senderNumber: { type: String, default: '' },
         transactionId: { type: String, default: '' },
         amount: { type: Number, default: 0 },
+      }, { _id: false }),
+      default: {},
+    },
+    metaTracking: {
+      type: new Schema({
+        fbp: { type: String, default: '' },
+        fbc: { type: String, default: '' },
+        clientIp: { type: String, default: '' },
+        clientUserAgent: { type: String, default: '' },
+        eventSourceUrl: { type: String, default: '' },
+        purchaseEventSent: { type: Boolean, default: false },
+        purchaseEventSentAt: { type: Date },
       }, { _id: false }),
       default: {},
     },

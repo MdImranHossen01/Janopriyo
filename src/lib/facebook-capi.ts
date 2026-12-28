@@ -392,3 +392,163 @@ export async function sendResellerOrderPurchaseCapiEvent(
     };
   }
 }
+
+/**
+ * Sends server-side Meta CAPI `Purchase` AND TikTok Events API `CompletePayment`
+ * when an admin verifies payment and approves (`active`) a reseller subscription.
+ */
+export async function sendResellerSubscriptionPurchaseCapiEvent(
+  reseller: any
+): Promise<FacebookCapiResult & { tiktokSent?: boolean }> {
+  try {
+    if (!reseller?._id) {
+      return { sent: false, skipped: true, reason: 'Invalid reseller document' };
+    }
+
+    await connectToDatabase();
+    const settings = (await GlobalSettings.findOne().sort({ updatedAt: -1 }).lean()) as any;
+
+    const metaPixelId = settings?.metaPixelId?.trim();
+    const metaAccessToken = settings?.facebookAccessToken?.trim();
+    const metaTestEventCode = settings?.facebookTestEventCode?.trim();
+
+    const tiktokPixelId = settings?.tiktokPixelId?.trim();
+    const tiktokAccessToken = settings?.tiktokAccessToken?.trim();
+    const tiktokTestEventCode = settings?.tiktokTestEventCode?.trim();
+
+    const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'janopriyo.com';
+    const fallbackUrl =
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.NEXTAUTH_URL ||
+      `https://www.${rootDomain}/reseller-program`;
+
+    const tracking = reseller.metaTracking || {};
+    const eventSourceUrl = tracking.eventSourceUrl || fallbackUrl;
+    const eventId = `reseller_purchase_${reseller._id.toString()}`;
+
+    const planId = reseller.subscriptionPlan?.id || 'reseller-plan';
+    const planName = reseller.subscriptionPlan?.name || 'Reseller Subscription';
+    const amount = Number(
+      reseller.manualPaymentDetails?.amount || reseller.subscriptionPlan?.price || 0
+    );
+
+    const email = await resolveUserEmailFallback(
+      reseller.contact?.email ? String(reseller.contact.email).trim() : '',
+      reseller.userId
+    );
+    const phone = reseller.contact?.phone || reseller.pickupAddress?.phone || '';
+    const fullName = reseller.pickupAddress?.contactPerson || reseller.storeName || '';
+    const city = reseller.pickupAddress?.district || '';
+    const state = reseller.pickupAddress?.division || city;
+
+    let metaResult: FacebookCapiResult = {
+      sent: false,
+      skipped: true,
+      reason: 'Meta CAPI not configured',
+    };
+
+    if (metaPixelId && metaAccessToken) {
+      metaResult = await dispatchPurchaseCapi({
+        pixelId: metaPixelId,
+        accessToken: metaAccessToken,
+        testEventCode: metaTestEventCode,
+        eventId,
+        eventSourceUrl,
+        tracking,
+        customer: {
+          email,
+          phone,
+          fullName,
+          city,
+          state,
+        },
+        totalAmount: amount,
+        items: [{ id: planId, quantity: 1, price: amount }],
+      });
+    }
+
+    let tiktokSent = false;
+    if (
+      tiktokPixelId &&
+      tiktokAccessToken &&
+      tiktokPixelId !== 'undefined' &&
+      tiktokPixelId !== 'null'
+    ) {
+      try {
+        const hashedEmail = email ? await hashData(email) : undefined;
+        let cleanPhone = phone ? String(phone).replace(/\D/g, '') : '';
+        if (cleanPhone && !cleanPhone.startsWith('88')) {
+          cleanPhone = `88${cleanPhone}`;
+        }
+        const hashedPhone = cleanPhone ? await hashData(cleanPhone) : undefined;
+
+        const ttPayload: Record<string, any> = {
+          event_source: 'web',
+          event_source_id: tiktokPixelId,
+          data: [
+            {
+              event: 'CompletePayment',
+              event_time: Math.floor(Date.now() / 1000),
+              event_id: eventId,
+              user: {
+                ...(hashedEmail && { email: hashedEmail }),
+                ...(hashedPhone && { phone_number: hashedPhone }),
+                ...(tracking.clientIp && { ip: tracking.clientIp }),
+                ...(tracking.clientUserAgent && { user_agent: tracking.clientUserAgent }),
+              },
+              page: {
+                url: eventSourceUrl,
+              },
+              properties: {
+                currency: 'BDT',
+                value: amount,
+                content_type: 'product',
+                contents: [
+                  {
+                    content_id: String(planId),
+                    content_name: `Reseller Package - ${planName}`,
+                    price: amount,
+                    quantity: 1,
+                  },
+                ],
+              },
+            },
+          ],
+          ...(tiktokTestEventCode && { test_event_code: tiktokTestEventCode }),
+        };
+
+        const ttResp = await fetch('https://business-api.tiktok.com/open_api/v1.3/event/track/', {
+          method: 'POST',
+          headers: {
+            'Access-Token': tiktokAccessToken,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(ttPayload),
+          signal: AbortSignal.timeout(5000),
+        });
+        const ttJson = await ttResp.json().catch(() => ({}));
+        if (ttResp.ok && ttJson?.code === 0) {
+          tiktokSent = true;
+        } else {
+          console.error('[TikTok Reseller Subscription CompletePayment] Error:', ttJson);
+        }
+      } catch (ttErr) {
+        console.error('[TikTok Reseller Subscription CompletePayment] Unexpected error:', ttErr);
+      }
+    }
+
+    return {
+      sent: Boolean(metaResult.sent || tiktokSent),
+      tiktokSent,
+      eventId,
+      reason: metaResult.reason,
+      error: metaResult.error,
+    };
+  } catch (error) {
+    console.error('[Reseller Subscription Purchase Tracking] Unexpected error:', error);
+    return {
+      sent: false,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    };
+  }
+}

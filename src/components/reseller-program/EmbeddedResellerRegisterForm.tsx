@@ -437,7 +437,39 @@ export function EmbeddedResellerRegisterForm({
       const data = await res.json();
 
       if (res.ok) {
-        // Purchase event is not fired automatically on registration submission (verified manually by admin)
+        // Fire CompleteRegistration & Lead (Browser Pixel + Server-Side CAPI & TikTok Events API with deduplication)
+        // Purchase event is fired server-side when admin verifies payment and approves the reseller
+        const nameParts = (values.name || session?.user?.name || '').trim().split(/\s+/);
+        const registrationUserData = {
+          em: values.email?.trim().toLowerCase() || session?.user?.email || undefined,
+          ph: cleanedPhone || undefined,
+          fn: nameParts[0] || undefined,
+          ln: nameParts.slice(1).join(' ') || undefined,
+          ct: values.district || undefined,
+          st: values.division || undefined,
+          country: 'bd',
+        };
+        const registrationPayload = {
+          content_ids: [activePackage.id],
+          content_name: `Reseller Package - ${activePackage.name}`,
+          content_category: 'Reseller Subscription',
+          content_type: 'product',
+          value: activePackage.offerPrice,
+          currency: 'BDT',
+          status: true,
+          contents: [
+            {
+              id: activePackage.id,
+              quantity: 1,
+              item_price: activePackage.offerPrice,
+            },
+          ],
+        };
+
+        fbEvent('CompleteRegistration', registrationPayload, registrationUserData);
+        ttEvent('CompleteRegistration', registrationPayload, registrationUserData);
+        fbEvent('Lead', registrationPayload, registrationUserData);
+        ttEvent('Lead', registrationPayload, registrationUserData);
 
         setSuccess(true);
         toast.success('রিসেলার আবেদন ও পেমেন্ট তথ্য সফলভাবে সাবমিট হয়েছে!');

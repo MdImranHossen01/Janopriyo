@@ -145,6 +145,24 @@ export async function PATCH(request: NextRequest) {
             customDomain: updated.customDomain,
           }).catch((mailErr) => console.error('[Reseller Approval Mail Error]', mailErr));
         }
+
+        // Fire Server-Side Purchase (Meta CAPI + TikTok CompletePayment) once payment is verified by admin
+        if (!updated.metaTracking?.purchaseEventSent) {
+          try {
+            const { sendResellerSubscriptionPurchaseCapiEvent } = await import('@/lib/facebook-capi');
+            const trackingRes = await sendResellerSubscriptionPurchaseCapiEvent(updated);
+            if (trackingRes.sent) {
+              await Reseller.findByIdAndUpdate(updated._id, {
+                $set: {
+                  'metaTracking.purchaseEventSent': true,
+                  'metaTracking.purchaseEventSentAt': new Date(),
+                },
+              });
+            }
+          } catch (trackErr) {
+            console.error('[Reseller Approval Purchase Tracking Error]', trackErr);
+          }
+        }
       } catch (e) {
         console.error('[Reseller Approval Notification Error]', e);
       }
