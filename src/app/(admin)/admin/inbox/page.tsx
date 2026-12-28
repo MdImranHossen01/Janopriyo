@@ -511,6 +511,17 @@ export default function UnifiedInboxPage() {
         setConversations((prev) =>
           prev.map((c) => (c._id === conv._id ? { ...c, ...freshConv, unreadCount: 0 } : c))
         );
+        if (freshConv.customerName && !isGenericCustomerName(freshConv.customerName)) {
+          setNameDraft((prev) => prev || freshConv.customerName || '');
+        }
+        const resolvedPhone =
+          freshConv.customerPhone ||
+          (freshConv.channel === 'whatsapp' && freshConv.externalId ? String(freshConv.externalId).replace(/^88(?=01)/, '') : '');
+        if (resolvedPhone) setPhoneDraft((prev) => prev || resolvedPhone);
+        if (freshConv.customerEmail) setEmailDraft((prev) => prev || freshConv.customerEmail || '');
+        if (freshConv.customerAddress) setAddressDraft((prev) => prev || freshConv.customerAddress || '');
+        if (freshConv.businessName) setBusinessNameDraft((prev) => prev || freshConv.businessName || '');
+        if (freshConv.notes) setNotesDraft((prev) => prev || freshConv.notes || '');
       }
     } catch {
       toast.error('Failed to load messages');
@@ -718,6 +729,13 @@ export default function UnifiedInboxPage() {
         const d = await r.json();
         if (d.storeName) setStoreName(d.storeName);
         setCustomerOrders(d.orders || []);
+        const latestOrder = Array.isArray(d.orders) && d.orders.length > 0 ? d.orders[0] : null;
+        if (latestOrder?.shippingAddress) {
+          const sa = latestOrder.shippingAddress;
+          if (sa.fullName) setNameDraft((prev) => prev || sa.fullName);
+          if (sa.email) setEmailDraft((prev) => prev || sa.email);
+          if (sa.street || sa.address) setAddressDraft((prev) => prev || sa.street || sa.address);
+        }
         setCustomerOrderStats({
           totalOrders: d.stats?.totalOrders || 0,
           deliveredCount: d.stats?.deliveredCount || 0,
