@@ -547,10 +547,6 @@ export async function fetchMetaSenderProfile(
             name = String(match.name).trim();
           }
         }
-        if (!profileUrl && firstConv?.link) {
-          const rawLink = String(firstConv.link).trim();
-          profileUrl = rawLink.startsWith('http') ? rawLink : `https://www.facebook.com${rawLink.startsWith('/') ? '' : '/'}${rawLink}`;
-        }
       }
     } catch {
       // non-blocking
