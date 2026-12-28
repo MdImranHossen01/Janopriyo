@@ -253,6 +253,14 @@ export default function UnifiedInboxPage() {
   const [sending, setSending] = useState(false);
   const [pusherConnected, setPusherConnected] = useState(false);
   const [notesDraft, setNotesDraft] = useState('');
+  const [editingNote, setEditingNote] = useState(false);
+  const handleSaveInlineNote = async () => {
+    setEditingNote(false);
+    if (!activeConv) return;
+    const trimmed = notesDraft.trim();
+    if (trimmed === (activeConv.notes || '').trim()) return;
+    await patchConversation({ notes: trimmed });
+  };
   const [nameDraft, setNameDraft] = useState('');
   const [businessNameDraft, setBusinessNameDraft] = useState('');
   const [phoneDraft, setPhoneDraft] = useState('');
@@ -2315,6 +2323,47 @@ export default function UnifiedInboxPage() {
                 </p>
               </div>
 
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-semibold text-muted-foreground">Internal Notes</label>
+                  <span className="text-[10px] text-muted-foreground">
+                    {editingNote ? 'Enter to save' : 'Double-click to edit'}
+                  </span>
+                </div>
+                {editingNote ? (
+                  <textarea
+                    autoFocus
+                    value={notesDraft}
+                    onChange={(e) => setNotesDraft(e.target.value)}
+                    onBlur={handleSaveInlineNote}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSaveInlineNote();
+                      } else if (e.key === 'Escape') {
+                        setNotesDraft(activeConv.notes || '');
+                        setEditingNote(false);
+                      }
+                    }}
+                    rows={2}
+                    placeholder="Write internal note..."
+                    className="w-full rounded-lg border border-primary bg-background p-2 text-xs text-foreground outline-none"
+                  />
+                ) : (
+                  <div
+                    onDoubleClick={() => setEditingNote(true)}
+                    title="Double-click to edit note"
+                    className={`w-full min-h-[38px] rounded-lg border px-2.5 py-1.5 text-xs whitespace-pre-wrap break-words cursor-pointer select-none transition-colors ${
+                      notesDraft.trim()
+                        ? 'border-primary/40 bg-primary/5 text-foreground font-medium hover:border-primary'
+                        : 'border-dashed border-border bg-background/60 text-muted-foreground italic hover:border-primary/50'
+                    }`}
+                  >
+                    {notesDraft.trim() || 'Double-click to add note...'}
+                  </div>
+                )}
+              </div>
+
               <div className="space-y-1.5">
                 <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
                   <User className="h-3 w-3" /> Customer Name
@@ -2395,51 +2444,6 @@ export default function UnifiedInboxPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                  <Tag className="h-3 w-3" /> Tags
-                </label>
-                <div className="flex flex-wrap gap-1">
-                  {SUGGESTED_TAGS.map((tag) => {
-                    const active = (activeConv.tags || []).includes(tag);
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => toggleTag(tag)}
-                        className={`text-[10px] px-2 py-1 rounded-md border font-semibold transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-primary text-primary-foreground border-primary'
-                            : 'bg-background text-muted-foreground border-border hover:text-foreground'
-                        }`}
-                      >
-                        {tag}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="flex items-center gap-1 pt-1">
-                  <Input
-                    value={customLabelInput}
-                    onChange={(e) => setCustomLabelInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddCustomLabel())}
-                    placeholder="Custom label..."
-                    className="h-7 text-[11px]"
-                  />
-                  <Button type="button" size="sm" variant="outline" onClick={handleAddCustomLabel} className="h-7 px-2 text-[11px]">
-                    Add
-                  </Button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-semibold text-muted-foreground">Internal Notes</label>
-                <textarea
-                  value={notesDraft}
-                  onChange={(e) => setNotesDraft(e.target.value)}
-                  rows={3}
-                  placeholder="Add notes about this customer..."
-                  className="w-full rounded-lg border border-input bg-background p-2 text-xs text-foreground outline-none focus:border-primary"
-                />
                 <Button
                   size="sm"
                   variant="outline"
