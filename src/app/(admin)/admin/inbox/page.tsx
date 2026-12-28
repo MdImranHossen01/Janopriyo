@@ -240,21 +240,6 @@ export default function UnifiedInboxPage() {
       }
       return '';
     }
-    if (conv.channel === 'fb_comment') {
-      if (conv.postUrl) return conv.postUrl;
-      const name = (conv.customerName || '').trim();
-      if (name && !isGenericCustomerName(name)) {
-        return `https://www.facebook.com/search/people/?q=${encodeURIComponent(name)}`;
-      }
-      return '';
-    }
-    if (conv.channel === 'messenger') {
-      const name = (conv.customerName || '').trim();
-      if (name && !isGenericCustomerName(name)) {
-        return `https://www.facebook.com/search/people/?q=${encodeURIComponent(name)}`;
-      }
-      return '';
-    }
     if (conv.channel === 'whatsapp') {
       const digits = String(conv.customerPhone || conv.externalId || '').replace(/\D/g, '');
       if (digits.length >= 7) {
@@ -262,7 +247,6 @@ export default function UnifiedInboxPage() {
         return `https://wa.me/${digits}`;
       }
     }
-    if (conv.customerProfileUrl) return conv.customerProfileUrl;
     return '';
   };
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
