@@ -11,7 +11,7 @@ self.addEventListener("push", function (event) {
       icon: data.icon || "/favicon.ico",
       badge: data.badge || "/favicon.ico",
       vibrate: [300, 100, 300, 100, 300],
-      tag: "ecommerce-order-notification",
+      tag: data.tag || "ecommerce-notif-" + Date.now(),
       renotify: true,
       requireInteraction: true,
       data: {

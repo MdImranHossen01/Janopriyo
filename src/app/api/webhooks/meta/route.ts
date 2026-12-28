@@ -12,6 +12,7 @@ import {
   sendChannelMessage,
   triggerPusherEvent,
 } from '@/lib/messaging';
+import { sendWebPushNotification } from '@/lib/webpush';
 
 /**
  * Meta Webhook Verification (GET) — works for Messenger, Instagram DM, WhatsApp & FB Comments
@@ -154,6 +155,28 @@ async function handleIncomingChannelMessage(params: {
     message: savedMsg.toObject(),
   });
 
+  // Fire unique Web Push Notification for every incoming WhatsApp / Messenger / Instagram message
+  try {
+    const channelLabel =
+      channel === 'whatsapp'
+        ? 'WhatsApp'
+        : channel === 'instagram'
+        ? 'Instagram'
+        : 'Messenger';
+    const previewBody = (text || (mediaUrl ? `[${mediaType || 'Media'}]` : 'New message')).slice(0, 140);
+    await sendWebPushNotification(
+      {
+        title: `💬 ${channelLabel}: ${conversation.customerName || 'Customer'}`,
+        body: previewBody,
+        url: '/admin/inbox',
+        tag: `inbox-${channel}-${String(savedMsg._id)}`,
+      },
+      { onlyAdmin: true }
+    );
+  } catch (pushErr) {
+    console.error('[Meta Webhook WebPush Error]', pushErr);
+  }
+
   // Trigger Gemini AI Auto-Reply if enabled by Super Admin and not paused for this chat
   if (mc.aiAutoReply && !conversation.aiPaused && text) {
     const history = await ChatMessage.find({ conversationId: conversation._id })
@@ -215,6 +238,41 @@ export async function POST(req: NextRequest) {
         const changes = Array.isArray(entry?.changes) ? entry.changes : [];
         for (const change of changes) {
           const value = change?.value;
+          const statuses = Array.isArray(value?.statuses) ? value.statuses : [];
+          for (const st of statuses) {
+            const extId = st?.id ? String(st.id) : '';
+            const rawStatus = String(st?.status || '').toLowerCase();
+            if (!extId || !['sent', 'delivered', 'read', 'failed'].includes(rawStatus)) continue;
+            const rank: Record<string, number> = { failed: 0, sent: 1, delivered: 2, read: 3 };
+            const targetMsg = await ChatMessage.findOne({ externalMessageId: extId });
+            if (targetMsg) {
+              const curRank = rank[targetMsg.deliveryStatus || 'sent'] ?? 1;
+              const nextRank = rank[rawStatus] ?? 1;
+              if (rawStatus === 'failed' || nextRank > curRank) {
+                targetMsg.deliveryStatus = rawStatus as any;
+                await targetMsg.save();
+                if (rawStatus === 'read') {
+                  await ChatMessage.updateMany(
+                    {
+                      conversationId: targetMsg.conversationId,
+                      sender: { $in: ['admin', 'ai'] },
+                      createdAt: { $lte: targetMsg.createdAt },
+                      deliveryStatus: { $ne: 'read' },
+                    },
+                    { $set: { deliveryStatus: 'read' } }
+                  );
+                }
+                await triggerPusherEvent(mc, 'unified-inbox', 'message-status', {
+                  conversationId: String(targetMsg.conversationId),
+                  messageId: String(targetMsg._id),
+                  externalMessageId: extId,
+                  deliveryStatus: rawStatus,
+                  upToCreatedAt: targetMsg.createdAt,
+                });
+              }
+            }
+          }
+
           const contacts = Array.isArray(value?.contacts) ? value.contacts : [];
           const messages = Array.isArray(value?.messages) ? value.messages : [];
           for (const msg of messages) {
@@ -274,6 +332,30 @@ export async function POST(req: NextRequest) {
         // 2a. Messenger DM
         if (mc.messenger && Array.isArray(entry?.messaging)) {
           for (const event of entry.messaging) {
+            if (event?.read?.watermark && event?.sender?.id) {
+              const conv = await ChatConversation.findOne({
+                channel: 'messenger',
+                externalId: String(event.sender.id),
+              }).select('_id');
+              if (conv) {
+                const upToDate = new Date(Number(event.read.watermark));
+                await ChatMessage.updateMany(
+                  {
+                    conversationId: conv._id,
+                    sender: { $in: ['admin', 'ai'] },
+                    createdAt: { $lte: upToDate },
+                    deliveryStatus: { $ne: 'read' },
+                  },
+                  { $set: { deliveryStatus: 'read' } }
+                );
+                await triggerPusherEvent(mc, 'unified-inbox', 'message-status', {
+                  conversationId: String(conv._id),
+                  deliveryStatus: 'read',
+                  upToCreatedAt: upToDate.toISOString(),
+                });
+              }
+              continue;
+            }
             if (event?.message?.is_echo) continue;
             const senderId = event?.sender?.id;
             if (!senderId || !event?.message) continue;
@@ -415,6 +497,21 @@ export async function POST(req: NextRequest) {
               conversation: conversation.toObject(),
               message: savedCommentMsg.toObject(),
             });
+
+            // Fire unique Web Push Notification for every incoming Facebook Comment
+            try {
+              await sendWebPushNotification(
+                {
+                  title: `💬 FB Comment: ${conversation.customerName || commenterName}`,
+                  body: rawComment.slice(0, 140),
+                  url: '/admin/inbox',
+                  tag: `inbox-fb-comment-${String(savedCommentMsg._id)}`,
+                },
+                { onlyAdmin: true }
+              );
+            } catch (pushErr) {
+              console.error('[FB Comment WebPush Error]', pushErr);
+            }
 
             if (!mc.fbCommentAutoReply || !pageToken) continue;
 

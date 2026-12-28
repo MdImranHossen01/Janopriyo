@@ -8,6 +8,7 @@ export interface IChatMessage extends Document {
   mediaUrl?: string;
   mediaType?: 'image' | 'file' | 'audio' | 'video';
   externalMessageId?: string;
+  deliveryStatus?: 'sent' | 'delivered' | 'read' | 'failed';
   createdAt: Date;
 }
 
@@ -29,6 +30,11 @@ const ChatMessageSchema: Schema<IChatMessage> = new Schema(
     mediaUrl: { type: String, trim: true },
     mediaType: { type: String, enum: ['image', 'file', 'audio', 'video'] },
     externalMessageId: { type: String, sparse: true },
+    deliveryStatus: {
+      type: String,
+      enum: ['sent', 'delivered', 'read', 'failed'],
+      default: 'sent',
+    },
   },
   { timestamps: true }
 );

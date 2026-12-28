@@ -26,6 +26,7 @@ export interface PushNotificationPayload {
   icon?: string;
   badge?: string;
   url?: string;
+  tag?: string;
 }
 
 export interface PushTargetScope {
@@ -122,6 +123,7 @@ export async function sendWebPushNotification(
             icon: payload.icon || '/favicon.ico',
             badge: payload.badge || '/favicon.ico',
             url: targetUrl,
+            tag: payload.tag || `ecom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           });
 
           await webpush.sendNotification(

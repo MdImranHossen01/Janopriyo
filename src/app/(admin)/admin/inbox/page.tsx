@@ -48,6 +48,8 @@ import {
   Pencil,
   Receipt,
   AlertTriangle,
+  Check,
+  CheckCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -91,6 +93,7 @@ interface MessageItem {
   mediaUrl?: string;
   mediaType?: 'image' | 'file' | 'audio' | 'video';
   externalMessageId?: string;
+  deliveryStatus?: 'sent' | 'delivered' | 'read' | 'failed';
   createdAt: string;
 }
 
@@ -216,7 +219,15 @@ export default function UnifiedInboxPage() {
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const replyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const recordChunksRef = useRef<Blob[]>([]);
+
+  useEffect(() => {
+    const el = replyTextareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [replyText, activeConv?._id]);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [sending, setSending] = useState(false);
   const [pusherConnected, setPusherConnected] = useState(false);
@@ -504,6 +515,28 @@ export default function UnifiedInboxPage() {
                 data: { channel: 'unified-inbox' },
               })
             );
+          } else if (parsed.event === 'message-status' && parsed.data) {
+            const payload = typeof parsed.data === 'string' ? JSON.parse(parsed.data) : parsed.data;
+            const convId = payload?.conversationId;
+            const nextStatus = payload?.deliveryStatus as MessageItem['deliveryStatus'] | undefined;
+            if (convId && nextStatus && activeConvIdRef.current === convId) {
+              const upToTime = payload?.upToCreatedAt ? new Date(payload.upToCreatedAt).getTime() : 0;
+              setMessages((prev) =>
+                prev.map((m) => {
+                  if (m.sender === 'customer') return m;
+                  const exactMatch =
+                    (payload.messageId && m._id === payload.messageId) ||
+                    (payload.externalMessageId && m.externalMessageId === payload.externalMessageId);
+                  if (exactMatch) {
+                    return { ...m, deliveryStatus: nextStatus };
+                  }
+                  if (nextStatus === 'read' && upToTime && new Date(m.createdAt).getTime() <= upToTime) {
+                    return { ...m, deliveryStatus: 'read' };
+                  }
+                  return m;
+                })
+              );
+            }
           } else if (parsed.event === 'new-message' && parsed.data) {
             const payload = typeof parsed.data === 'string' ? JSON.parse(parsed.data) : parsed.data;
             const incomingMsg: MessageItem | undefined = payload?.message;
@@ -1566,8 +1599,8 @@ export default function UnifiedInboxPage() {
           ) : (
             <>
               {/* Thread Header */}
-              <div className="p-2.5 sm:p-3 border-b border-border flex flex-wrap items-center justify-between gap-2 bg-muted/20">
-                <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+              <div className="px-2 py-1.5 sm:p-3 border-b border-border flex items-center justify-between gap-1.5 sm:gap-2 bg-muted/20">
+                <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -1580,28 +1613,22 @@ export default function UnifiedInboxPage() {
                     ←
                   </Button>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-bold text-xs sm:text-sm truncate">{getConversationDisplayName(activeConv)}</span>
-                      <ChannelBadge channel={activeConv.channel} />
+                      <span className="hidden lg:inline-flex">
+                        <ChannelBadge channel={activeConv.channel} />
+                      </span>
                     </div>
-                    <p className="text-[10px] sm:text-[11px] text-muted-foreground truncate">
+                    <p className="hidden lg:block text-[10px] sm:text-[11px] text-muted-foreground truncate">
                       {[activeConv.customerPhone, activeConv.customerEmail].filter(Boolean).join(' • ') || activeConv.externalId}
                     </p>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowMobileDetails(true)}
-                    className="lg:hidden h-7 px-2 text-[11px] gap-1 shrink-0"
-                  >
-                    <User className="h-3 w-3" /> Details
-                  </Button>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                   <select
                     value={(activeConv.tags || []).find((t) => CUSTOMER_LABELS.includes(t)) || ''}
                     onChange={(e) => setPrimaryLabel(e.target.value)}
-                    className="h-7 rounded-md border border-input bg-background px-2 text-[11px] font-semibold text-foreground outline-none focus:border-primary cursor-pointer"
+                    className="h-7 max-w-[96px] sm:max-w-none rounded-md border border-input bg-background px-1.5 sm:px-2 text-[11px] font-semibold text-foreground outline-none focus:border-primary cursor-pointer"
                     title="Set Customer Label"
                   >
                     <option value="">No Label</option>
@@ -1616,7 +1643,7 @@ export default function UnifiedInboxPage() {
                       variant={activeConv.aiPaused ? 'outline' : 'default'}
                       size="sm"
                       onClick={() => patchConversation({ aiPaused: !activeConv.aiPaused })}
-                      className="h-7 text-[11px] gap-1"
+                      className="hidden lg:inline-flex h-7 text-[11px] gap-1"
                     >
                       {activeConv.aiPaused ? (
                         <>
@@ -1637,7 +1664,7 @@ export default function UnifiedInboxPage() {
                         status: activeConv.status === 'resolved' ? 'open' : 'resolved',
                       })
                     }
-                    className="h-7 text-[11px] gap-1"
+                    className="hidden lg:inline-flex h-7 text-[11px] gap-1"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {activeConv.status === 'resolved' ? 'Reopen' : 'Resolve'}
@@ -1655,7 +1682,51 @@ export default function UnifiedInboxPage() {
                     {showChatMenu && (
                       <>
                         <div className="fixed inset-0 z-30" onClick={() => setShowChatMenu(false)} />
-                        <div className="absolute right-0 top-8 z-40 w-40 rounded-lg border border-border bg-popover text-popover-foreground shadow-lg py-1">
+                        <div className="absolute right-0 top-8 z-40 w-44 rounded-lg border border-border bg-popover text-popover-foreground shadow-lg py-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowChatMenu(false);
+                              setShowMobileDetails(true);
+                            }}
+                            className="lg:hidden w-full px-3 py-1.5 text-left text-xs font-medium hover:bg-muted flex items-center gap-2 cursor-pointer"
+                          >
+                            <User className="h-3.5 w-3.5 text-primary" /> Client Details
+                          </button>
+                          {config?.aiAutoReply && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowChatMenu(false);
+                                patchConversation({ aiPaused: !activeConv.aiPaused });
+                              }}
+                              className="lg:hidden w-full px-3 py-1.5 text-left text-xs font-medium hover:bg-muted flex items-center gap-2 cursor-pointer"
+                            >
+                              {activeConv.aiPaused ? (
+                                <>
+                                  <PlayCircle className="h-3.5 w-3.5 text-primary" /> Resume AI
+                                </>
+                              ) : (
+                                <>
+                                  <PauseCircle className="h-3.5 w-3.5 text-muted-foreground" /> Pause AI
+                                </>
+                              )}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowChatMenu(false);
+                              patchConversation({
+                                status: activeConv.status === 'resolved' ? 'open' : 'resolved',
+                              });
+                            }}
+                            className="lg:hidden w-full px-3 py-1.5 text-left text-xs font-medium hover:bg-muted flex items-center gap-2 cursor-pointer"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
+                            {activeConv.status === 'resolved' ? 'Reopen Chat' : 'Resolve Chat'}
+                          </button>
+                          <div className="lg:hidden my-1 border-t border-border" />
                           <button
                             type="button"
                             onClick={handleToggleArchive}
@@ -1810,8 +1881,32 @@ export default function UnifiedInboxPage() {
                             )
                           )}
                           {m.text && <div>{m.text}</div>}
-                          <div className="text-[9px] opacity-70 text-right">
-                            {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          <div className="flex items-center justify-end gap-1 text-[9px] mt-0.5">
+                            <span className="opacity-75">
+                              {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                            {isOutbound && (
+                              m.deliveryStatus === 'read' ? (
+                                <span
+                                  className="inline-flex items-center rounded-full bg-background px-1 py-[1px] text-primary shadow-xs"
+                                  title="Read"
+                                >
+                                  <CheckCheck className="h-2.5 w-2.5 stroke-[2.75]" />
+                                </span>
+                              ) : m.deliveryStatus === 'delivered' ? (
+                                <span className="inline-flex items-center opacity-85" title="Delivered">
+                                  <CheckCheck className="h-2.5 w-2.5" />
+                                </span>
+                              ) : m.deliveryStatus === 'failed' ? (
+                                <span className="inline-flex items-center text-destructive-foreground" title="Failed">
+                                  <AlertTriangle className="h-2.5 w-2.5" />
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center opacity-70" title="Sent">
+                                  <Check className="h-2.5 w-2.5" />
+                                </span>
+                              )
+                            )}
                           </div>
                         </div>
                         {commentActionId && !isCommentDeleted && (
@@ -2093,14 +2188,22 @@ export default function UnifiedInboxPage() {
                     {generatingAi ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 text-primary" />}
                     AI
                   </Button>
-                  <Input
+                  <textarea
+                    ref={replyTextareaRef}
+                    rows={1}
                     value={replyText}
                     onChange={(e) => {
                       setReplyText(e.target.value);
                       if (e.target.value.trim()) notifyAdminTyping(activeConv);
                     }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSendReply();
+                      }
+                    }}
                     placeholder={`Reply via ${activeConv.channel}...`}
-                    className="order-first w-full sm:order-none sm:w-auto sm:flex-1 min-w-0 h-8 text-xs"
+                    className="order-first w-full sm:order-none sm:w-auto sm:flex-1 min-w-0 min-h-[36px] max-h-[160px] overflow-y-auto resize-none rounded-md border border-input bg-background px-2.5 py-1.5 text-xs leading-relaxed text-foreground outline-none focus:border-primary"
                     disabled={sending}
                   />
                   <Button

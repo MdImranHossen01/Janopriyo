@@ -127,7 +127,7 @@ export async function sendChannelMessage(
   text: string,
   mediaUrl?: string,
   options?: { commentReplyMode?: 'public' | 'private'; directFile?: DirectFilePayload }
-): Promise<{ ok: boolean; externalMessageId?: string; error?: string }> {
+): Promise<{ ok: boolean; externalMessageId?: string; mediaUrl?: string; error?: string }> {
   const { channel, externalId } = conversation;
 
   if (channel === 'fb_comment') {
@@ -362,7 +362,11 @@ export async function sendChannelMessage(
         }).catch(() => {});
       }
 
-      return { ok: true, externalMessageId: sendData?.messages?.[0]?.id };
+      return {
+        ok: true,
+        externalMessageId: sendData?.messages?.[0]?.id,
+        mediaUrl: `/api/inbox/wa-media?id=${encodeURIComponent(String(uploadData.id))}`,
+      };
     }
 
     const bodyPayload: any = mediaUrl

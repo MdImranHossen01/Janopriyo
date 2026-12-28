@@ -182,14 +182,16 @@ export async function POST(req: NextRequest) {
         : `📎 ${directFile.fileName}`
       : trimmedText;
 
+    const resolvedMediaUrl = trimmedMedia || dispatch.mediaUrl;
     const savedMessage = await ChatMessage.create({
       conversationId: conversation._id,
       sender: 'admin',
       senderName: senderLabel,
       text: savedText,
-      mediaUrl: trimmedMedia,
-      mediaType: directFile ? directFile.mediaType : trimmedMedia ? 'image' : undefined,
+      mediaUrl: resolvedMediaUrl,
+      mediaType: directFile ? directFile.mediaType : resolvedMediaUrl ? 'image' : undefined,
       externalMessageId: dispatch.externalMessageId,
+      deliveryStatus: 'sent',
     });
 
     // Auto-pause AI when human admin replies manually

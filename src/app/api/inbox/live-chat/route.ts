@@ -7,6 +7,7 @@ import ChatMessage from '@/models/ChatMessage';
 import User from '@/models/User';
 import { auth } from '@/auth';
 import { extractBdPhoneFromText, generateAiAutoReply, normalizeBdPhone, triggerPusherEvent } from '@/lib/messaging';
+import { sendWebPushNotification } from '@/lib/webpush';
 
 export async function GET(req: NextRequest) {
   try {
@@ -162,6 +163,21 @@ export async function POST(req: NextRequest) {
       conversation: conversation.toObject(),
       message: customerMsg.toObject(),
     });
+
+    // Fire unique Web Push Notification for every incoming Website Live Chat message
+    try {
+      await sendWebPushNotification(
+        {
+          title: `💬 Website Chat: ${conversation.customerName || 'Visitor'}`,
+          body: (text || '[Image]').slice(0, 140),
+          url: '/admin/inbox',
+          tag: `inbox-website-${String(customerMsg._id)}`,
+        },
+        { onlyAdmin: true }
+      );
+    } catch (pushErr) {
+      console.error('[Live Chat WebPush Error]', pushErr);
+    }
 
     // Optional AI Auto-Reply if enabled by Super Admin and not paused for this chat
     let aiMessage: any = null;
