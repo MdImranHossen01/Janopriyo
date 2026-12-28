@@ -4,6 +4,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import ManualOrderDialog from '@/components/admin/ManualOrderDialog';
 import {
   MessageSquare,
   Send,
@@ -295,6 +296,7 @@ export default function UnifiedInboxPage() {
   const [courierProviders, setCourierProviders] = useState<Record<string, string>>({});
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [showQuickOrder, setShowQuickOrder] = useState(false);
+  const [showManualOrderDialog, setShowManualOrderDialog] = useState(false);
   const [editingOrder, setEditingOrder] = useState<any | null>(null);
   const [quickOrderName, setQuickOrderName] = useState('');
   const [quickOrderPhone, setQuickOrderPhone] = useState('');
@@ -2521,11 +2523,27 @@ export default function UnifiedInboxPage() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => openQuickOrderModal()}
+                  onClick={() => setShowManualOrderDialog(true)}
                   className="w-full h-7 text-xs gap-1 font-semibold border-primary/40 text-primary hover:bg-primary/10"
                 >
                   <Plus className="h-3.5 w-3.5" /> Create Manual Order
                 </Button>
+
+                <ManualOrderDialog
+                  open={showManualOrderDialog}
+                  onOpenChange={setShowManualOrderDialog}
+                  initialCustomer={{
+                    fullName: (nameDraft || (activeConv && !isGenericCustomerName(activeConv.customerName) ? activeConv.customerName : '') || '').trim(),
+                    phone: (phoneDraft || activeConv?.customerPhone || '').trim(),
+                    email: (emailDraft || activeConv?.customerEmail || '').trim(),
+                    street: (addressDraft || activeConv?.customerAddress || '').trim(),
+                    note: (notesDraft || activeConv?.notes || '').trim(),
+                  }}
+                  onCreated={() => {
+                    const p = (phoneDraft || activeConv?.customerPhone || '').trim();
+                    if (p) fetchCustomerOrders(p);
+                  }}
+                />
 
                 {showQuickOrder && (
                   <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3">

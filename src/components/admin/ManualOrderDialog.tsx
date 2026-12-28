@@ -34,6 +34,13 @@ interface ManualOrderDialogProps {
   onOpenChange: (open: boolean) => void;
   onCreated: () => void;
   allowedStatuses?: StatusOption[];
+  initialCustomer?: {
+    fullName?: string;
+    phone?: string;
+    email?: string;
+    street?: string;
+    note?: string;
+  };
 }
 
 const DEFAULT_STATUSES: StatusOption[] = [
@@ -57,6 +64,7 @@ export default function ManualOrderDialog({
   onOpenChange,
   onCreated,
   allowedStatuses = DEFAULT_STATUSES,
+  initialCustomer,
 }: ManualOrderDialogProps) {
   const [manualOrderLoading, setManualOrderLoading] = useState(false);
   const [productSearch, setProductSearch] = useState('');
@@ -79,6 +87,20 @@ export default function ManualOrderDialog({
   const [manualPaymentStatus, setManualPaymentStatus] = useState('Pending');
   const [manualStatus, setManualStatus] = useState('Order Placed');
   const [manualInternalNote, setManualInternalNote] = useState('');
+
+  useEffect(() => {
+    if (!open || !initialCustomer) return;
+    setManualCustomer((prev) => ({
+      ...prev,
+      fullName: initialCustomer.fullName ?? prev.fullName,
+      phone: initialCustomer.phone ?? prev.phone,
+      email: initialCustomer.email ?? prev.email,
+      street: initialCustomer.street ?? prev.street,
+    }));
+    if (initialCustomer.note !== undefined) {
+      setManualInternalNote(initialCustomer.note);
+    }
+  }, [open, initialCustomer?.fullName, initialCustomer?.phone, initialCustomer?.email, initialCustomer?.street, initialCustomer?.note]);
 
   // Debounce product search inside manual order dialog
   useEffect(() => {
