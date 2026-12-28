@@ -17,6 +17,7 @@ export interface IChatConversation extends Document {
   businessName?: string;
   customerAddress?: string;
   customerAvatar?: string;
+  customerProfileUrl?: string;
   status: ChatStatus;
   tags: string[];
   notes?: string;
@@ -51,6 +52,7 @@ const ChatConversationSchema: Schema<IChatConversation> = new Schema(
     businessName: { type: String, trim: true },
     customerAddress: { type: String, trim: true },
     customerAvatar: { type: String, trim: true },
+    customerProfileUrl: { type: String, trim: true },
     status: {
       type: String,
       enum: ['open', 'pending', 'resolved'],

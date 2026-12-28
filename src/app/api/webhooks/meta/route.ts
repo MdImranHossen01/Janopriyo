@@ -6,6 +6,7 @@ import ChatConversation, { ChatChannel } from '@/models/ChatConversation';
 import ChatMessage from '@/models/ChatMessage';
 import {
   extractBdPhoneFromText,
+  fetchMetaSenderProfile,
   generateAiAutoReply,
   normalizeBdPhone,
   safeDecrypt,
@@ -41,31 +42,6 @@ export async function GET(req: NextRequest) {
   }
 }
 
-async function fetchMetaSenderName(
-  channel: ChatChannel,
-  senderId: string,
-  pageToken: string
-): Promise<string | undefined> {
-  if (!pageToken || !senderId) return undefined;
-  try {
-    const fields =
-      channel === 'instagram' ? 'name,username' : 'first_name,last_name,name';
-    const res = await fetch(
-      `https://graph.facebook.com/v21.0/${encodeURIComponent(senderId)}?fields=${fields}&access_token=${encodeURIComponent(pageToken)}`,
-      { signal: AbortSignal.timeout(3000) }
-    );
-    if (!res.ok) return undefined;
-    const data = await res.json();
-    const fullName =
-      String(data?.name || '').trim() ||
-      [data?.first_name, data?.last_name].filter(Boolean).join(' ').trim() ||
-      (data?.username ? `@${String(data.username).trim()}` : '');
-    return fullName || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 async function handleIncomingChannelMessage(params: {
   settings: any;
   channel: ChatChannel;
@@ -96,18 +72,20 @@ async function handleIncomingChannelMessage(params: {
   let conversation = await ChatConversation.findOne({ channel, externalId });
 
   let resolvedName = customerName?.trim() || '';
+  let resolvedProfileUrl = '';
   const needsProfileLookup =
-    !resolvedName &&
     (channel === 'messenger' || channel === 'instagram') &&
     (!conversation ||
       !conversation.customerName ||
-      conversation.customerName.endsWith('User'));
+      conversation.customerName.endsWith('User') ||
+      !conversation.customerProfileUrl);
 
   if (needsProfileLookup) {
     const pageToken = safeDecrypt(mc.metaPageAccessToken)?.trim();
     if (pageToken) {
-      const fetchedName = await fetchMetaSenderName(channel, externalId, pageToken);
-      if (fetchedName) resolvedName = fetchedName;
+      const profile = await fetchMetaSenderProfile(channel, externalId, pageToken);
+      if (!resolvedName && profile.name) resolvedName = profile.name;
+      if (profile.profileUrl) resolvedProfileUrl = profile.profileUrl;
     }
   }
 
@@ -116,6 +94,7 @@ async function handleIncomingChannelMessage(params: {
       channel,
       externalId,
       customerName: resolvedName || `${channel.toUpperCase()} User`,
+      customerProfileUrl: resolvedProfileUrl || undefined,
       customerPhone: detectedPhone || undefined,
       status: 'open',
       unreadCount: 1,
@@ -126,6 +105,9 @@ async function handleIncomingChannelMessage(params: {
   } else {
     if (resolvedName && (!conversation.customerName || conversation.customerName.endsWith('User'))) {
       conversation.customerName = resolvedName;
+    }
+    if (resolvedProfileUrl && !conversation.customerProfileUrl) {
+      conversation.customerProfileUrl = resolvedProfileUrl;
     }
     if (detectedPhone && !conversation.customerPhone) {
       conversation.customerPhone = detectedPhone;

@@ -5,7 +5,7 @@ import connectToDatabase from '@/lib/db';
 import GlobalSettings from '@/models/GlobalSettings';
 import ChatConversation from '@/models/ChatConversation';
 import ChatMessage from '@/models/ChatMessage';
-import { safeDecrypt, sendChannelMessage, triggerPusherEvent } from '@/lib/messaging';
+import { fetchMetaSenderProfile, safeDecrypt, sendChannelMessage, triggerPusherEvent } from '@/lib/messaging';
 
 export async function GET(req: NextRequest) {
   try {
@@ -32,6 +32,38 @@ export async function GET(req: NextRequest) {
       { $set: { unreadCount: 0 } },
       { new: true }
     );
+
+    // Lazy-backfill Messenger / Instagram real sender name & profile URL
+    if (
+      updatedConv &&
+      (updatedConv.channel === 'messenger' || updatedConv.channel === 'instagram') &&
+      updatedConv.externalId &&
+      (!updatedConv.customerName ||
+        updatedConv.customerName === updatedConv.externalId ||
+        /^(messenger|instagram)\s+user$/i.test(updatedConv.customerName) ||
+        !updatedConv.customerProfileUrl)
+    ) {
+      const settings: any = await GlobalSettings.findOne().sort({ updatedAt: -1 }).lean();
+      const pageToken = safeDecrypt(settings?.messagingConfig?.metaPageAccessToken)?.trim();
+      if (pageToken) {
+        const profile = await fetchMetaSenderProfile(updatedConv.channel, updatedConv.externalId, pageToken);
+        let dirty = false;
+        if (
+          profile.name &&
+          (!updatedConv.customerName ||
+            updatedConv.customerName === updatedConv.externalId ||
+            /^(messenger|instagram)\s+user$/i.test(updatedConv.customerName))
+        ) {
+          updatedConv.customerName = profile.name;
+          dirty = true;
+        }
+        if (profile.profileUrl && !updatedConv.customerProfileUrl) {
+          updatedConv.customerProfileUrl = profile.profileUrl;
+          dirty = true;
+        }
+        if (dirty) await updatedConv.save();
+      }
+    }
 
     if (updatedConv && updatedConv.channel === 'fb_comment' && updatedConv.postId && !updatedConv.postImage) {
       const settings: any = await GlobalSettings.findOne().sort({ updatedAt: -1 }).lean();
