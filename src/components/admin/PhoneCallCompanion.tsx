@@ -451,6 +451,8 @@ export function PhoneCompanionButton() {
   const [device, setDevice] = useState<any>(null);
   const [recentCalls, setRecentCalls] = useState<CallLogItem[]>([]);
   const [simInput, setSimInput] = useState('');
+  const [quickPhone, setQuickPhone] = useState('');
+  const [quickDialing, setQuickDialing] = useState(false);
   const [preferredSimSlot, setPreferredSimSlot] = useState<number>(0);
   const [autoStatusSms, setAutoStatusSms] = useState<boolean>(true);
   const [loading, setLoading] = useState(false);
@@ -567,6 +569,41 @@ export function PhoneCompanionButton() {
     }
   };
 
+  const handleQuickDial = async () => {
+    const digits = quickPhone.replace(/\D/g, '');
+    if (digits.length < 7 || quickDialing) {
+      toast.error('Enter a valid phone number');
+      return;
+    }
+    setQuickDialing(true);
+    try {
+      const res = await fetch('/api/calls/trigger', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: quickPhone.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Call trigger failed');
+      toast.success(`Dialing ${quickPhone.trim()} on your Android phone...`);
+      loadDevice(true);
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not trigger call');
+    } finally {
+      setQuickDialing(false);
+    }
+  };
+
+  const handlePasteQuickPhone = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text?.trim()) {
+        setQuickPhone(text.trim());
+      }
+    } catch {
+      toast.error('Clipboard access denied — paste manually (Ctrl+V)');
+    }
+  };
+
   const serverUrl = typeof window !== 'undefined' ? window.location.origin : 'https://www.janopriyo.com';
 
   return (
@@ -608,6 +645,50 @@ export function PhoneCompanionButton() {
             </div>
 
             <div className="p-4 space-y-4">
+              {/* Quick Dial / SMS Any Number */}
+              <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-2">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <PhoneCall className="h-3 w-3 text-primary" /> Quick Call / SMS Any Number
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    value={quickPhone}
+                    onChange={(e) => setQuickPhone(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleQuickDial();
+                      }
+                    }}
+                    placeholder="Type or paste phone number (e.g. 01712345678)..."
+                    className="h-9 text-xs font-mono bg-background flex-1"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handlePasteQuickPhone}
+                    className="h-9 px-2.5 text-xs shrink-0"
+                    title="Paste number from clipboard"
+                  >
+                    Paste
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={quickDialing || quickPhone.replace(/\D/g, '').length < 7}
+                    onClick={handleQuickDial}
+                    className="h-9 px-3 text-xs font-bold gap-1 shrink-0"
+                  >
+                    {quickDialing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PhoneCall className="h-3.5 w-3.5" />}
+                    Call
+                  </Button>
+                  {quickPhone.replace(/\D/g, '').length >= 7 && (
+                    <ClickToSmsButton phone={quickPhone.trim()} className="h-9 w-9 shrink-0" />
+                  )}
+                </div>
+              </div>
+
               <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-2.5 text-xs">
                 <p className="font-bold text-foreground">
                   Pair your Android phone (Staff: {device?.adminName || '...'})
