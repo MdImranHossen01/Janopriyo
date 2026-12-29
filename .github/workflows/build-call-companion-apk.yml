@@ -26,13 +26,23 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Build Debug APK
+      - name: Generate Release Keystore
+        working-directory: android-call-companion/app
+        run: |
+          keytool -genkeypair -v -keystore release.keystore -alias janopriyo \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass janopriyo2026 -keypass janopriyo2026 \
+            -dname "CN=Janopriyo, OU=Admin, O=Janopriyo, L=Dhaka, S=Dhaka, C=BD"
+
+      - name: Build Signed Release APK
         working-directory: android-call-companion
-        run: gradle assembleDebug --no-daemon
+        run: |
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/Janopriyo-Call-Companion.apk
 
       - name: Upload Janopriyo-Call-Companion.apk
         uses: actions/upload-artifact@v4
         with:
           name: Janopriyo-Call-Companion-APK
-          path: android-call-companion/app/build/outputs/apk/debug/app-debug.apk
+          path: android-call-companion/app/build/outputs/apk/release/Janopriyo-Call-Companion.apk
           retention-days: 90
