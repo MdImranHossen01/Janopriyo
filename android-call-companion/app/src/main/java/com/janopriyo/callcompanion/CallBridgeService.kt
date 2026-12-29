@@ -438,6 +438,7 @@ class CallBridgeService : Service() {
         })
     }
 
+    @SuppressLint("MissingPermission")
     @Synchronized
     private fun triggerDial(callId: String, phone: String, simSlot: Int = 0) {
         val cleanPhone = phone.replace(Regex("[^0-9+]"), "")
@@ -473,7 +474,6 @@ class CallBridgeService : Service() {
                                 putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
                             }
                         }
-                        @SuppressLint("MissingPermission")
                         telecom.placeCall(uri, extras)
                         return@post
                     }
