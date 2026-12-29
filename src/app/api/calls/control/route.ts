@@ -20,7 +20,8 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const action = body.action === 'answer' ? 'answer' : 'end';
+    const allowed = ['answer', 'end', 'speaker_on', 'speaker_off'] as const;
+    const action = allowed.includes(body.action) ? body.action : 'end';
 
     await connectToDatabase();
     const user: any = await User.findOne({ email: session.user.email }).lean();

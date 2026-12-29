@@ -16,6 +16,8 @@ import {
   PhoneIncoming,
   PhoneOff,
   AlertTriangle,
+  Volume2,
+  VolumeX,
   PhoneMissed,
   CheckCircle2,
   Download,
@@ -934,9 +936,10 @@ function formatLiveTimer(seconds: number): string {
 export function LiveCallScreenPop() {
   const [liveCall, setLiveCall] = useState<LiveCallEventPayload | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [controlling, setControlling] = useState<'answer' | 'end' | null>(null);
+  const [speakerOn, setSpeakerOn] = useState(false);
+  const [controlling, setControlling] = useState<string | null>(null);
 
-  const sendCallControl = async (action: 'answer' | 'end') => {
+  const sendCallControl = async (action: 'answer' | 'end' | 'speaker_on' | 'speaker_off') => {
     if (controlling) return;
     setControlling(action);
     try {
@@ -947,11 +950,17 @@ export function LiveCallScreenPop() {
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        toast.error(d.message || `Failed to ${action} call`);
+        toast.error(d.message || `Failed to ${action}`);
       } else if (action === 'end') {
         toast.info('Ending call on your phone...');
-      } else {
+      } else if (action === 'answer') {
         toast.success('Answering call on your phone...');
+      } else if (action === 'speaker_on') {
+        setSpeakerOn(true);
+        toast.success('Loud Speaker ON');
+      } else if (action === 'speaker_off') {
+        setSpeakerOn(false);
+        toast.info('Loud Speaker OFF');
       }
     } catch {
       toast.error('Could not reach server');
@@ -992,8 +1001,10 @@ export function LiveCallScreenPop() {
               );
               if (payload.state === 'answered' || payload.state === 'ended') {
                 setElapsedSec(payload.durationSeconds || 0);
+                if (payload.state === 'ended') setSpeakerOn(false);
               } else {
                 setElapsedSec(0);
+                setSpeakerOn(false);
               }
             } else if (parsed.event === 'payment-verified' && parsed.data) {
               const payload = typeof parsed.data === 'string' ? JSON.parse(parsed.data) : parsed.data;
@@ -1206,14 +1217,30 @@ export function LiveCallScreenPop() {
               </button>
             )}
             {(isRinging || isAnswered) && (
-              <button
-                type="button"
-                disabled={controlling !== null}
-                onClick={() => sendCallControl('end')}
-                className="inline-flex items-center gap-1 rounded-md bg-destructive text-destructive-foreground hover:opacity-90 px-2.5 py-1 text-[11px] font-bold cursor-pointer disabled:opacity-50"
-              >
-                <PhoneOff className="h-3 w-3" /> End Call
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={controlling !== null}
+                  onClick={() => sendCallControl(speakerOn ? 'speaker_off' : 'speaker_on')}
+                  title={speakerOn ? 'Turn Loud Speaker OFF' : 'Turn Loud Speaker ON'}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold cursor-pointer disabled:opacity-50 transition-colors ${
+                    speakerOn
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border bg-background text-foreground hover:bg-muted'
+                  }`}
+                >
+                  {speakerOn ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+                  Speaker
+                </button>
+                <button
+                  type="button"
+                  disabled={controlling !== null}
+                  onClick={() => sendCallControl('end')}
+                  className="inline-flex items-center gap-1 rounded-md bg-destructive text-destructive-foreground hover:opacity-90 px-2.5 py-1 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <PhoneOff className="h-3 w-3" /> End Call
+                </button>
+              </>
             )}
           </div>
           <div className="flex items-center gap-1.5">

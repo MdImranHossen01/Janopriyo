@@ -11,6 +11,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -470,6 +472,26 @@ class CallBridgeService : Service() {
     private fun handleCallControl(action: String) {
         mainHandler.post {
             try {
+                if (action == "speaker_on" || action == "speaker_off") {
+                    val enable = action == "speaker_on"
+                    val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return@post
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        if (enable) {
+                            val speaker = am.availableCommunicationDevices.firstOrNull {
+                                it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                            }
+                            if (speaker != null) {
+                                am.setCommunicationDevice(speaker)
+                            }
+                        } else {
+                            am.clearCommunicationDevice()
+                        }
+                    }
+                    am.isSpeakerphoneOn = enable
+                    updateLiveStatus(if (enable) "Loud Speaker ON 🔊" else "Loud Speaker OFF")
+                    return@post
+                }
+
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@post
                 if (ContextCompat.checkSelfPermission(
                         this,
