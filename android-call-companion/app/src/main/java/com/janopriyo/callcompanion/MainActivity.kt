@@ -1,11 +1,15 @@
 package com.janopriyo.callcompanion
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -82,8 +86,14 @@ class MainActivity : AppCompatActivity() {
         }
         layout.addView(permBtn)
 
+        val batteryBtn = Button(this).apply {
+            text = "2. Allow 24/7 Background (No Sleep)"
+            setOnClickListener { requestIgnoreBatteryOptimizations() }
+        }
+        layout.addView(batteryBtn)
+
         val startBtn = Button(this).apply {
-            text = "2. Save & Start Companion"
+            text = "3. Save & Start Companion"
             setOnClickListener {
                 val url = urlInput.text.toString().trim().trimEnd('/')
                 val tok = tokenInput.text.toString().trim()
@@ -126,6 +136,44 @@ class MainActivity : AppCompatActivity() {
 
         val scroll = ScrollView(this).apply { addView(layout) }
         setContentView(scroll)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::statusText.isInitialized) {
+            val bgOk = isIgnoringBatteryOptimizations()
+            val bgStr = if (bgOk) "Background: Unrestricted ✅" else "Background: Tap Button 2 ⚠️"
+            statusText.text = if (CallBridgeService.isRunning) {
+                "Status: RUNNING\nLive: ${CallBridgeService.lastDebugStatus}\n$bgStr"
+            } else {
+                "Status: Stopped\n$bgStr"
+            }
+        }
+    }
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun requestIgnoreBatteryOptimizations() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        if (isIgnoringBatteryOptimizations()) {
+            Toast.makeText(this, "24/7 Background already allowed!", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Exception) {}
+        }
     }
 
     private fun requiredPermissions(): Array<String> {

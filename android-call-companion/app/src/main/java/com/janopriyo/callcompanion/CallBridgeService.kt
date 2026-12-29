@@ -2,9 +2,11 @@ package com.janopriyo.callcompanion
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -15,6 +17,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.CallLog
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
@@ -157,6 +160,26 @@ class CallBridgeService : Service() {
             executor.execute { bootstrapAndConnect() }
         }
         return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val prefs = getSharedPreferences("jn_call_prefs", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("is_enabled", false)) {
+            try {
+                val restartIntent = Intent(this, ServiceRestartReceiver::class.java).apply {
+                    action = "com.janopriyo.callcompanion.RESTART_SERVICE"
+                }
+                val pi = PendingIntent.getBroadcast(
+                    this,
+                    7009,
+                    restartIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                val am = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+                am?.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 2000L, pi)
+            } catch (_: Exception) {}
+        }
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
