@@ -105,6 +105,7 @@ export async function GET(req: NextRequest) {
         whatsapp: Boolean(mc.whatsapp),
         aiAutoReply: Boolean(mc.aiAutoReply),
         fbCommentAutoReply: Boolean(mc.fbCommentAutoReply),
+        mobileSmsCall: mc.mobileSmsCall !== false,
         pusherKey: mc.pusherKey || '',
         pusherCluster: mc.pusherCluster || 'ap2',
         supportOnline: mc.supportOnline !== false,

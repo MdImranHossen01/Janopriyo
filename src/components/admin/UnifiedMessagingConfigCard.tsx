@@ -91,7 +91,7 @@ export function UnifiedMessagingConfigCard({ settings, setSettings }: Props) {
               Unified Inbox &amp; AI Messaging Control (Super Admin Only)
             </CardTitle>
             <CardDescription className="text-muted-foreground text-xs mt-1">
-              Toggle Website Live Chat, Messenger, Instagram DM, WhatsApp Cloud API, Gemini AI Auto-Reply &amp; FB Comment Auto-Reply. When OFF, zero scripts or API calls run.
+              Toggle Website Live Chat, Messenger, Instagram DM, WhatsApp Cloud API, Mobile SIM SMS &amp; Call, AI Auto-Reply &amp; Facebook Comments. When OFF, zero scripts or API calls run.
             </CardDescription>
           </div>
           {mc.enabled && (
@@ -155,10 +155,17 @@ export function UnifiedMessagingConfigCard({ settings, setSettings }: Props) {
           />
           <ToggleRow
             id="toggle-fb-comment"
-            label="FB Comment Auto-Reply"
-            description="Auto-reply to post comments & send inbox DM."
+            label="Facebook Comments"
+            description="Receive & manually reply to FB post comments in Unified Inbox."
             checked={Boolean(mc.fbCommentAutoReply)}
             onToggle={() => updateMc({ fbCommentAutoReply: !mc.fbCommentAutoReply })}
+          />
+          <ToggleRow
+            id="toggle-mobile-sms-call"
+            label="Mobile SIM SMS & Call"
+            description="Receive SIM SMS in Inbox & enable Android Call Companion."
+            checked={mc.mobileSmsCall !== false}
+            onToggle={() => updateMc({ mobileSmsCall: mc.mobileSmsCall === false })}
           />
         </div>
 

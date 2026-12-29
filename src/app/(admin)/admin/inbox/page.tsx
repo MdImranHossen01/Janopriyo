@@ -1430,7 +1430,7 @@ export default function UnifiedInboxPage() {
               </>
             )}
           </Badge>
-          <PhoneCompanionButton />
+          {config?.mobileSmsCall !== false && <PhoneCompanionButton />}
           <Button
             variant="outline"
             size="sm"
@@ -1486,7 +1486,7 @@ export default function UnifiedInboxPage() {
               { id: 'fb_comment', label: 'Facebook comments', count: counts.fb_comment || 0 },
               { id: 'instagram', label: 'Instagram', count: counts.instagram },
               { id: 'whatsapp', label: 'WhatsApp', count: counts.whatsapp },
-              { id: 'sms', label: 'SMS', count: counts.sms || 0 },
+              ...(config?.mobileSmsCall !== false ? [{ id: 'sms' as ChannelFilter, label: 'SMS', count: counts.sms || 0 }] : []),
               { id: 'archived', label: 'Archived', count: counts.archived || 0 },
             ] as { id: ChannelFilter; label: string; count: number }[]
           ).map((tab) => {

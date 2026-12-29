@@ -160,6 +160,7 @@ export interface IGlobalSettings extends Document {
     whatsapp?: boolean;
     aiAutoReply?: boolean;
     fbCommentAutoReply?: boolean;
+    mobileSmsCall?: boolean;
     welcomeMessage?: string;
     aiSystemPrompt?: string;
     fbCommentKeywords?: string;
@@ -253,6 +254,7 @@ const GlobalSettingsSchema: Schema<IGlobalSettings> = new Schema(
         whatsapp: false,
         aiAutoReply: false,
         fbCommentAutoReply: false,
+        mobileSmsCall: true,
         welcomeMessage: 'আসসালামু আলাইকুম! কীভাবে সাহায্য করতে পারি?',
         fbCommentKeywords: 'price,dam,দাম,কত,order,অর্ডার,inbox',
         fbCommentPublicReply: 'ধন্যবাদ! আপনার ইনবক্সে বিস্তারিত ও দাম পাঠানো হয়েছে।',

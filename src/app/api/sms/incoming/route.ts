@@ -30,6 +30,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Invalid device token' }, { status: 401 });
     }
 
+    const preSettings: any = await GlobalSettings.findOne().sort({ updatedAt: -1 }).lean();
+    if (preSettings?.messagingConfig?.mobileSmsCall === false) {
+      return NextResponse.json({ success: true, skipped: true, reason: 'mobile_sms_disabled' });
+    }
+
     const body = await req.json().catch(() => ({}));
     const rawSender = String(body.sender || body.from || body.phone || '').trim();
     const text = String(body.body || body.message || body.text || '').trim();
