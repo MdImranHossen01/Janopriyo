@@ -1481,11 +1481,11 @@ export default function UnifiedInboxPage() {
             [
               { id: 'all', label: 'All messages', count: counts.all },
               { id: 'unread', label: 'Unread', count: counts.unread },
-              { id: 'website', label: 'Website', count: counts.website },
-              { id: 'messenger', label: 'Messenger', count: counts.messenger },
-              { id: 'fb_comment', label: 'Facebook comments', count: counts.fb_comment || 0 },
-              { id: 'instagram', label: 'Instagram', count: counts.instagram },
-              { id: 'whatsapp', label: 'WhatsApp', count: counts.whatsapp },
+              ...(config?.websiteLiveChat ? [{ id: 'website' as ChannelFilter, label: 'Website', count: counts.website }] : []),
+              ...(config?.messenger ? [{ id: 'messenger' as ChannelFilter, label: 'Messenger', count: counts.messenger }] : []),
+              ...(config?.fbCommentAutoReply ? [{ id: 'fb_comment' as ChannelFilter, label: 'Facebook comments', count: counts.fb_comment || 0 }] : []),
+              ...(config?.instagram ? [{ id: 'instagram' as ChannelFilter, label: 'Instagram', count: counts.instagram }] : []),
+              ...(config?.whatsapp ? [{ id: 'whatsapp' as ChannelFilter, label: 'WhatsApp', count: counts.whatsapp }] : []),
               ...(config?.mobileSmsCall !== false ? [{ id: 'sms' as ChannelFilter, label: 'SMS', count: counts.sms || 0 }] : []),
               { id: 'archived', label: 'Archived', count: counts.archived || 0 },
             ] as { id: ChannelFilter; label: string; count: number }[]
