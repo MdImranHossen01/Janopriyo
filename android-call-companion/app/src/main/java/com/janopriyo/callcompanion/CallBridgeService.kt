@@ -338,7 +338,8 @@ class CallBridgeService : Service() {
                     triggerDial(
                         pending.optString("callId"),
                         pending.optString("phone"),
-                        pending.optInt("simSlot", 0)
+                        pending.optInt("simSlot", 0),
+                        pending.optBoolean("speakerOn", false)
                     )
                 }
                 val pendingSms = json.optJSONObject("pendingSms")
@@ -396,7 +397,8 @@ class CallBridgeService : Service() {
                     triggerDial(
                         pending.optString("callId"),
                         pending.optString("phone"),
-                        pending.optInt("simSlot", 0)
+                        pending.optInt("simSlot", 0),
+                        pending.optBoolean("speakerOn", false)
                     )
                 }
                 val pendingSms = json.optJSONObject("pendingSms")
@@ -435,7 +437,8 @@ class CallBridgeService : Service() {
                         triggerDial(
                             payload.optString("callId"),
                             payload.optString("phone"),
-                            payload.optInt("simSlot", 0)
+                            payload.optInt("simSlot", 0),
+                            payload.optBoolean("speakerOn", false)
                         )
                     } else if (ev == "send-sms") {
                         val rawData = msg.optString("data")
@@ -517,7 +520,7 @@ class CallBridgeService : Service() {
 
     @SuppressLint("MissingPermission")
     @Synchronized
-    private fun triggerDial(callId: String, phone: String, simSlot: Int = 0) {
+    private fun triggerDial(callId: String, phone: String, simSlot: Int = 0, speakerOn: Boolean = false) {
         val cleanPhone = phone.replace(Regex("[^0-9+]"), "")
         if (cleanPhone.length < 7) return
         if (callId.isNotEmpty() && callId == lastDialedCallId) return
@@ -549,6 +552,9 @@ class CallBridgeService : Service() {
                         val extras = Bundle().apply {
                             if (handle != null) {
                                 putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
+                            }
+                            if (speakerOn) {
+                                putBoolean(TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE, true)
                             }
                         }
                         telecom.placeCall(uri, extras)

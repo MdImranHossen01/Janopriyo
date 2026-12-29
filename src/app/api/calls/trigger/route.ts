@@ -65,6 +65,7 @@ export async function POST(req: NextRequest) {
       phone: normalizedPhone,
       customerName: callLog.customerName || normalizedPhone,
       simSlot,
+      speakerOn: Boolean(user.callDeviceAutoSpeaker),
       createdAt: callLog.createdAt,
     }).catch(() => {});
 

@@ -457,6 +457,7 @@ export function PhoneCompanionButton() {
   const [quickDialing, setQuickDialing] = useState(false);
   const [preferredSimSlot, setPreferredSimSlot] = useState<number>(0);
   const [autoStatusSms, setAutoStatusSms] = useState<boolean>(true);
+  const [autoSpeaker, setAutoSpeaker] = useState<boolean>(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -471,6 +472,7 @@ export function PhoneCompanionButton() {
         setSimInput(d.callDevicePhone || '');
         setPreferredSimSlot(Number(d.preferredSimSlot || 0));
         setAutoStatusSms(d.autoStatusSmsEnabled !== false);
+        setAutoSpeaker(Boolean(d.autoSpeaker));
       }
       if (includeCalls) {
         const callsRes = await fetch('/api/calls?limit=25');
@@ -548,6 +550,22 @@ export function PhoneCompanionButton() {
       });
       if (res.ok) {
         toast.success(enabled ? 'Auto Status SIM SMS enabled' : 'Auto Status SIM SMS paused');
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleToggleAutoSpeaker = async (enabled: boolean) => {
+    setAutoSpeaker(enabled);
+    try {
+      const res = await fetch('/api/calls/device', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ autoSpeaker: enabled }),
+      });
+      if (res.ok) {
+        toast.success(enabled ? 'Auto Loud Speaker ON for outgoing calls' : 'Auto Loud Speaker OFF');
       }
     } catch {
       // ignore
@@ -818,6 +836,32 @@ export function PhoneCompanionButton() {
                     <span
                       className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform mt-0.5 ${
                         autoStatusSms ? 'translate-x-4.5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* 6. Auto Loud Speaker on Call */}
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-2.5 py-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-foreground flex items-center gap-1">
+                      <Volume2 className="h-3 w-3 text-primary" /> Auto Loud Speaker on Call
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      Automatically start browser-triggered calls with phone Loud Speaker ON
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleAutoSpeaker(!autoSpeaker)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors cursor-pointer ${
+                      autoSpeaker ? 'bg-primary' : 'bg-muted-foreground/30'
+                    }`}
+                    aria-label="Toggle auto loud speaker"
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform mt-0.5 ${
+                        autoSpeaker ? 'translate-x-4.5' : 'translate-x-0.5'
                       }`}
                     />
                   </button>
@@ -1217,30 +1261,14 @@ export function LiveCallScreenPop() {
               </button>
             )}
             {(isRinging || isAnswered) && (
-              <>
-                <button
-                  type="button"
-                  disabled={controlling !== null}
-                  onClick={() => sendCallControl(speakerOn ? 'speaker_off' : 'speaker_on')}
-                  title={speakerOn ? 'Turn Loud Speaker OFF' : 'Turn Loud Speaker ON'}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold cursor-pointer disabled:opacity-50 transition-colors ${
-                    speakerOn
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border bg-background text-foreground hover:bg-muted'
-                  }`}
-                >
-                  {speakerOn ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
-                  Speaker
-                </button>
-                <button
-                  type="button"
-                  disabled={controlling !== null}
-                  onClick={() => sendCallControl('end')}
-                  className="inline-flex items-center gap-1 rounded-md bg-destructive text-destructive-foreground hover:opacity-90 px-2.5 py-1 text-[11px] font-bold cursor-pointer disabled:opacity-50"
-                >
-                  <PhoneOff className="h-3 w-3" /> End Call
-                </button>
-              </>
+              <button
+                type="button"
+                disabled={controlling !== null}
+                onClick={() => sendCallControl('end')}
+                className="inline-flex items-center gap-1 rounded-md bg-destructive text-destructive-foreground hover:opacity-90 px-2.5 py-1 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+              >
+                <PhoneOff className="h-3 w-3" /> End Call
+              </button>
             )}
           </div>
           <div className="flex items-center gap-1.5">

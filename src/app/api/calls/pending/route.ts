@@ -107,6 +107,7 @@ export async function GET(req: NextRequest) {
             phone: pendingCall.customerPhone,
             customerName: pendingCall.customerName || pendingCall.customerPhone,
             simSlot: preferredSimSlot,
+            speakerOn: Boolean(user.callDeviceAutoSpeaker),
             createdAt: pendingCall.createdAt,
           }
         : null,

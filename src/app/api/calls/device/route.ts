@@ -47,6 +47,7 @@ export async function GET() {
       preferredSimSlot: Number(user.callDevicePreferredSim || 0),
       simCards: Array.isArray(user.callDeviceSims) ? user.callDeviceSims : [],
       autoStatusSmsEnabled: user.autoStatusSmsEnabled !== false,
+      autoSpeaker: Boolean(user.callDeviceAutoSpeaker),
       isOnline,
       pusherKey: mc.pusherKey || '',
       pusherCluster: mc.pusherCluster || 'ap2',
@@ -84,6 +85,9 @@ export async function POST(req: NextRequest) {
     if (typeof body.autoStatusSmsEnabled === 'boolean') {
       user.autoStatusSmsEnabled = body.autoStatusSmsEnabled;
     }
+    if (typeof body.autoSpeaker === 'boolean') {
+      user.callDeviceAutoSpeaker = body.autoSpeaker;
+    }
     await user.save();
 
     return NextResponse.json({
@@ -92,6 +96,7 @@ export async function POST(req: NextRequest) {
       callDevicePhone: user.callDevicePhone || '',
       preferredSimSlot: Number(user.callDevicePreferredSim || 0),
       autoStatusSmsEnabled: user.autoStatusSmsEnabled !== false,
+      autoSpeaker: Boolean(user.callDeviceAutoSpeaker),
     });
   } catch (err: any) {
     return NextResponse.json({ message: err?.message || 'Failed to update call device' }, { status: 500 });

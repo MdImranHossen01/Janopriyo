@@ -21,6 +21,7 @@ export interface IUser extends Document {
     subscriptionId?: number;
   }[];
   autoStatusSmsEnabled?: boolean;
+  callDeviceAutoSpeaker?: boolean;
   lastActive?: Date;
   googleId?: string;
   resetPasswordToken?: string;
@@ -82,6 +83,7 @@ const UserSchema: Schema<IUser> = new Schema(
       },
     ],
     autoStatusSmsEnabled: { type: Boolean, default: true },
+    callDeviceAutoSpeaker: { type: Boolean, default: false },
     googleId: { type: String },
     resetPasswordToken: { type: String, select: false },
     resetPasswordExpires: { type: Date },
