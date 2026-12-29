@@ -1,4 +1,4 @@
-﻿name: Build Janopriyo Call Companion APK
+name: Build Janopriyo Call Companion APK
 
 on:
   workflow_dispatch:

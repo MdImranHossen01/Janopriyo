@@ -1,4 +1,4 @@
-﻿package com.janopriyo.callcompanion
+package com.janopriyo.callcompanion
 
 import android.content.BroadcastReceiver
 import android.content.Context
