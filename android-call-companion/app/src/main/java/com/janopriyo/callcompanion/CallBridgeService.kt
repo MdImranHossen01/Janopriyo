@@ -444,6 +444,10 @@ class CallBridgeService : Service() {
                             payload.optString("message"),
                             payload.optInt("simSlot", 0)
                         )
+                    } else if (ev == "call-control") {
+                        val rawData = msg.optString("data")
+                        val payload = JSONObject(rawData)
+                        handleCallControl(payload.optString("action", "end"))
                     }
                 } catch (_: Exception) {}
             }
@@ -459,6 +463,34 @@ class CallBridgeService : Service() {
                 }
             }
         })
+    }
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun handleCallControl(action: String) {
+        mainHandler.post {
+            try {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@post
+                if (ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.ANSWER_PHONE_CALLS
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    updateLiveStatus("Grant Phone permission to Answer/End calls")
+                    return@post
+                }
+                val telecom = getSystemService(Context.TELECOM_SERVICE) as? TelecomManager ?: return@post
+                if (action == "answer") {
+                    telecom.acceptRingingCall()
+                    updateLiveStatus("Call answered from browser ✅")
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    telecom.endCall()
+                    updateLiveStatus("Call ended from browser ✅")
+                }
+            } catch (e: Exception) {
+                updateLiveStatus("Call control error: ${e.message}")
+            }
+        }
     }
 
     @SuppressLint("MissingPermission")

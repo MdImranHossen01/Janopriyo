@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
     let conversationId = '';
     let internalNotes = '';
     let orders: any[] = [];
+    let totalDue = 0;
 
     if (state !== 'ended' && last10.length >= 9) {
       const phoneRegex = new RegExp(`${last10}$`);
@@ -67,6 +68,10 @@ export async function POST(req: NextRequest) {
         internalNote: o.internalNote || '',
         createdAt: o.createdAt,
       }));
+
+      totalDue = orders
+        .filter((o) => o.paymentStatus === 'Pending' && o.status !== 'Cancelled' && o.status !== 'Delivered')
+        .reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
 
       if (foundConvs.length > 0) {
         conversationId = String(foundConvs[0]._id);
@@ -97,6 +102,7 @@ export async function POST(req: NextRequest) {
         name: customerName || normalizedPhone || 'Unknown Caller',
         conversationId,
         internalNotes,
+        totalDue,
         orders,
       },
     };
