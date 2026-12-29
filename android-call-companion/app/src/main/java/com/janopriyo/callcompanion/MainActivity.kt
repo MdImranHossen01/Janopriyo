@@ -42,8 +42,12 @@ class MainActivity : AppCompatActivity() {
         layout.addView(intro)
 
         statusText = TextView(this).apply {
-            text = if (CallBridgeService.isRunning) "Status: RUNNING (Listening for calls)" else "Status: Stopped"
-            textSize = 15f
+            text = if (CallBridgeService.isRunning) {
+                "Status: RUNNING\nLive: ${CallBridgeService.lastDebugStatus}"
+            } else {
+                "Status: Stopped"
+            }
+            textSize = 14f
             setPadding(0, pad / 2, 0, pad / 2)
         }
         layout.addView(statusText)

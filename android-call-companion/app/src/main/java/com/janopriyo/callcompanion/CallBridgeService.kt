@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -40,6 +41,8 @@ class CallBridgeService : Service() {
     companion object {
         @Volatile
         var isRunning: Boolean = false
+        @Volatile
+        var lastDebugStatus: String = "Idle"
         private const val CHANNEL_ID = "Janopriyo_call_companion"
         private const val NOTIF_ID = 7002
     }
@@ -128,7 +131,7 @@ class CallBridgeService : Service() {
         super.onCreate()
         isRunning = true
         createNotificationChannel()
-        startForeground(NOTIF_ID, buildNotification("Connected â€” ready for calls & two-way SMS"))
+        startForeground(NOTIF_ID, buildNotification("Connected — ready for calls & two-way SMS"))
 
         val prefs = getSharedPreferences("jn_call_prefs", Context.MODE_PRIVATE)
         serverUrl = prefs.getString("server_url", "")?.trim()?.trimEnd('/') ?: ""
@@ -143,6 +146,16 @@ class CallBridgeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val prefs = getSharedPreferences("jn_call_prefs", Context.MODE_PRIVATE)
+        val newUrl = prefs.getString("server_url", "")?.trim()?.trimEnd('/') ?: ""
+        val newTok = prefs.getString("device_token", "")?.trim() ?: ""
+        val newSim = prefs.getString("sim_number", "")?.trim() ?: ""
+        if (newUrl != serverUrl || newTok != deviceToken || newSim != simNumber) {
+            serverUrl = newUrl
+            deviceToken = newTok
+            simNumber = newSim
+            executor.execute { bootstrapAndConnect() }
+        }
         return START_STICKY
     }
 
@@ -196,7 +209,6 @@ class CallBridgeService : Service() {
 
     @SuppressLint("MissingPermission")
     private fun resolveSubscriptionId(simSlot: Int): Int? {
-        if (simSlot <= 0) return null
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
             return null
         }
@@ -204,7 +216,13 @@ class CallBridgeService : Service() {
             val sm = getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as? SubscriptionManager
                 ?: return null
             val list = sm.activeSubscriptionInfoList ?: return null
-            list.firstOrNull { it.simSlotIndex == simSlot - 1 }?.subscriptionId
+            if (simSlot > 0) {
+                list.firstOrNull { it.simSlotIndex == simSlot - 1 }?.subscriptionId
+            } else {
+                val defId = SubscriptionManager.getDefaultSmsSubscriptionId()
+                if (defId != SubscriptionManager.INVALID_SUBSCRIPTION_ID && defId > 0) defId
+                else list.firstOrNull()?.subscriptionId
+            }
         } catch (_: Exception) {
             null
         }
@@ -212,18 +230,29 @@ class CallBridgeService : Service() {
 
     @SuppressLint("MissingPermission")
     private fun resolvePhoneAccountHandle(simSlot: Int): PhoneAccountHandle? {
-        if (simSlot <= 0) return null
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
             return null
         }
         return try {
             val telecom = getSystemService(Context.TELECOM_SERVICE) as? TelecomManager ?: return null
             val accounts = telecom.callCapablePhoneAccounts ?: return null
-            val idx = simSlot - 1
-            if (idx in accounts.indices) accounts[idx] else null
+            if (simSlot > 0) {
+                val idx = simSlot - 1
+                if (idx in accounts.indices) accounts[idx] else accounts.firstOrNull()
+            } else {
+                telecom.getDefaultOutgoingPhoneAccount("tel") ?: accounts.firstOrNull()
+            }
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun updateLiveStatus(msg: String) {
+        lastDebugStatus = msg
+        try {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm?.notify(NOTIF_ID, buildNotification(msg))
+        } catch (_: Exception) {}
     }
 
     private fun publishLiveCallEvent(
@@ -369,6 +398,7 @@ class CallBridgeService : Service() {
                     val ev = msg.optString("event")
                     if (ev == "pusher:connection_established") {
                         pusherConnected = true
+                        updateLiveStatus("Pusher Live ✅ (Ready for Calls & SMS)")
                         val sub = JSONObject().apply {
                             put("event", "pusher:subscribe")
                             put("data", JSONObject().apply { put("channel", channel) })
@@ -422,6 +452,7 @@ class CallBridgeService : Service() {
         activePhone = cleanPhone
 
         publishLiveCallEvent("ringing", "outbound", cleanPhone, simSlot, 0)
+        updateLiveStatus("Dialing $cleanPhone...")
 
         mainHandler.post {
             try {
@@ -430,14 +461,32 @@ class CallBridgeService : Service() {
                     Manifest.permission.CALL_PHONE
                 ) == PackageManager.PERMISSION_GRANTED
 
-                val intent = Intent(if (hasCallPerm) Intent.ACTION_CALL else Intent.ACTION_DIAL).apply {
-                    data = Uri.parse("tel:$cleanPhone")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    if (simSlot > 0) {
-                        val handle = resolvePhoneAccountHandle(simSlot)
-                        if (handle != null) {
-                            putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
+                val uri = Uri.fromParts("tel", cleanPhone, null)
+                val handle = resolvePhoneAccountHandle(simSlot)
+
+                // Preferred on Android 10-15: TelecomManager.placeCall works reliably from background Service
+                if (hasCallPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    val telecom = getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+                    if (telecom != null) {
+                        val extras = Bundle().apply {
+                            if (handle != null) {
+                                putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
+                            }
                         }
+                        @SuppressLint("MissingPermission")
+                        telecom.placeCall(uri, extras)
+                        return@post
+                    }
+                }
+
+                // Fallback: standard ACTION_CALL / ACTION_DIAL intent
+                val intent = Intent(if (hasCallPerm) Intent.ACTION_CALL else Intent.ACTION_DIAL).apply {
+                    data = uri
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (handle != null) {
+                        putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
+                    }
+                    if (simSlot > 0) {
                         val slotIdx = simSlot - 1
                         putExtra("com.android.phone.extra.slot", slotIdx)
                         putExtra("simSlot", slotIdx)
@@ -445,7 +494,9 @@ class CallBridgeService : Service() {
                     }
                 }
                 startActivity(intent)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                updateLiveStatus("Dial error: ${e.message}")
+            }
         }
     }
 
@@ -484,9 +535,11 @@ class CallBridgeService : Service() {
                 } else {
                     smsManager.sendTextMessage(cleanPhone, null, message, null, null)
                 }
+                updateLiveStatus("SMS sent to $cleanPhone ✅")
             } catch (e: Exception) {
                 status = "failed"
                 errMsg = e.message ?: "SMS send failed"
+                updateLiveStatus("SMS failed: $errMsg")
             }
 
             if (smsId.isNotEmpty() && serverUrl.isNotEmpty() && deviceToken.isNotEmpty()) {

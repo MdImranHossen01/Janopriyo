@@ -11,8 +11,8 @@ android {
         applicationId = "com.janopriyo.callcompanion"
         minSdk = 23
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
     }
 
     signingConfigs {
@@ -20,9 +20,9 @@ android {
             val ksFile = file("release.keystore")
             if (ksFile.exists()) {
                 storeFile = ksFile
-                storePassword = System.getenv("KEYSTORE_PASS") ?: "janopriyo2026"
-                keyAlias = "janopriyo"
-                keyPassword = System.getenv("KEYSTORE_PASS") ?: "janopriyo2026"
+                storePassword = System.getenv("KEYSTORE_PASS") ?: "Janopriyo2026"
+                keyAlias = "Janopriyo"
+                keyPassword = System.getenv("KEYSTORE_PASS") ?: "Janopriyo2026"
                 enableV1Signing = true
                 enableV2Signing = true
             }
