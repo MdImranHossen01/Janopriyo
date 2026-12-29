@@ -5,6 +5,8 @@ import connectToDatabase from '@/lib/db';
 import GlobalSettings from '@/models/GlobalSettings';
 import ChatConversation from '@/models/ChatConversation';
 import ChatMessage from '@/models/ChatMessage';
+import User from '@/models/User';
+import SmsLog from '@/models/SmsLog';
 import { fetchMetaSenderProfile, safeDecrypt, sendChannelMessage, triggerPusherEvent } from '@/lib/messaging';
 
 export async function GET(req: NextRequest) {
@@ -190,16 +192,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Conversation not found' }, { status: 404 });
     }
 
-    // Dispatch outbound message to the channel (Messenger / Instagram / WhatsApp / Website / FB Comment)
-    const dispatch = await sendChannelMessage(mc, conversation, trimmedText, trimmedMedia, {
-      commentReplyMode,
-      directFile,
-    });
-    if (!dispatch.ok) {
-      return NextResponse.json(
-        { message: dispatch.error || 'Failed to send message via channel API' },
-        { status: 400 }
-      );
+    // Dispatch outbound message to the channel (Messenger / Instagram / WhatsApp / Website / FB Comment / SMS)
+    let dispatch: { ok: boolean; error?: string; externalMessageId?: string; mediaUrl?: string } = { ok: true };
+    let smsAdminUser: any = null;
+    if (conversation.channel === 'sms') {
+      if (!trimmedText) {
+        return NextResponse.json({ message: 'SMS text is required' }, { status: 400 });
+      }
+      smsAdminUser = await User.findOne({ email: session.user.email });
+      if (!smsAdminUser?.callDeviceToken) {
+        return NextResponse.json(
+          { message: 'Pair your Android Phone Companion first to send SIM SMS replies.' },
+          { status: 400 }
+        );
+      }
+    } else {
+      dispatch = await sendChannelMessage(mc, conversation, trimmedText, trimmedMedia, {
+        commentReplyMode,
+        directFile,
+      });
+      if (!dispatch.ok) {
+        return NextResponse.json(
+          { message: dispatch.error || 'Failed to send message via channel API' },
+          { status: 400 }
+        );
+      }
     }
 
     const baseAdminName = session.user.name || 'Admin';
@@ -225,6 +242,29 @@ export async function POST(req: NextRequest) {
       externalMessageId: dispatch.externalMessageId,
       deliveryStatus: 'sent',
     });
+
+    if (conversation.channel === 'sms' && smsAdminUser?.callDeviceToken) {
+      const targetPhone = conversation.customerPhone || conversation.externalId;
+      const smsLog = await SmsLog.create({
+        adminId: smsAdminUser._id,
+        adminName: baseAdminName,
+        adminEmail: smsAdminUser.email,
+        adminPhone: smsAdminUser.callDevicePhone || smsAdminUser.phone || '',
+        customerPhone: targetPhone,
+        customerName: conversation.customerName || targetPhone,
+        message: savedText,
+        conversationId: conversation._id,
+        chatMessageId: savedMessage._id,
+        status: 'queued',
+      });
+      await triggerPusherEvent(mc, `admin-call-${smsAdminUser.callDeviceToken}`, 'send-sms', {
+        smsId: String(smsLog._id),
+        phone: targetPhone,
+        message: savedText,
+        customerName: conversation.customerName || targetPhone,
+        simSlot: Number(smsAdminUser.callDevicePreferredSim || 0),
+      }).catch(() => {});
+    }
 
     // Auto-pause AI when human admin replies manually
     conversation.lastMessageText = savedText || '[Attachment]';

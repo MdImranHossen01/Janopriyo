@@ -13,6 +13,7 @@ import ResellerOrder from '@/models/ResellerOrder';
 import { auth } from '@/auth';
 import { logStaffActivity, buildFieldDiffs, formatDiffSummary, ACTIONS } from '@/lib/activityLogger';
 import { getWarehousesForManager } from '@/lib/steadfastAccounts';
+import { dispatchAutoStatusSms } from '@/lib/auto-status-sms';
 // GET single order details
 export async function GET(
   req: NextRequest,
@@ -738,8 +739,27 @@ export async function PATCH(
         },
       });
 
+      let autoSmsQueued = false;
+      if (
+        body.status &&
+        body.status !== beforeOrderSnapshot?.status &&
+        responseOrder?.shippingAddress?.phone
+      ) {
+        const smsRes = await dispatchAutoStatusSms({
+          adminEmail: session?.user?.email,
+          phone: responseOrder.shippingAddress.phone,
+          customerName: responseOrder.shippingAddress.fullName,
+          status: body.status,
+          shortId: responseOrder.shortId,
+          totalAmount: responseOrder.totalAmount,
+          orderId: String(responseOrder._id || slug),
+        });
+        autoSmsQueued = smsRes.queued;
+      }
+
       return NextResponse.json({
         ...responseOrder,
+        autoSmsQueued,
         ...(purchaseCapiSent && {
           metaTracking: {
             ...(responseOrder?.metaTracking || {}),

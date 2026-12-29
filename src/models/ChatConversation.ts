@@ -1,6 +1,6 @@
 import mongoose, { Document, Model, Schema } from 'mongoose';
 
-export type ChatChannel = 'website' | 'messenger' | 'instagram' | 'whatsapp' | 'fb_comment';
+export type ChatChannel = 'website' | 'messenger' | 'instagram' | 'whatsapp' | 'fb_comment' | 'sms';
 export type ChatStatus = 'open' | 'pending' | 'resolved';
 
 export interface IChatConversation extends Document {
@@ -36,7 +36,7 @@ const ChatConversationSchema: Schema<IChatConversation> = new Schema(
   {
     channel: {
       type: String,
-      enum: ['website', 'messenger', 'instagram', 'whatsapp', 'fb_comment'],
+      enum: ['website', 'messenger', 'instagram', 'whatsapp', 'fb_comment', 'sms'],
       required: true,
       index: true,
     },

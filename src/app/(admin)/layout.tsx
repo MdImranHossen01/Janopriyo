@@ -7,6 +7,7 @@ import { Loader2 } from 'lucide-react';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import AdminTopbar from '@/components/layout/AdminTopbar';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import { LiveCallScreenPop } from '@/components/admin/PhoneCallCompanion';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
@@ -52,6 +53,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {children}
         </main>
       </SidebarInset>
+      <LiveCallScreenPop />
     </SidebarProvider>
   );
 }

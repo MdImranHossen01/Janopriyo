@@ -57,12 +57,18 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import Swal from 'sweetalert2';
+import {
+  PhoneCompanionButton,
+  ClickToCallButton,
+  ClickToSmsButton,
+  CustomerCallHistory,
+} from '@/components/admin/PhoneCallCompanion';
 
-type ChannelFilter = 'all' | 'unread' | 'website' | 'messenger' | 'fb_comment' | 'instagram' | 'whatsapp' | 'archived';
+type ChannelFilter = 'all' | 'unread' | 'website' | 'messenger' | 'fb_comment' | 'instagram' | 'whatsapp' | 'sms' | 'archived';
 
 interface ConversationItem {
   _id: string;
-  channel: 'website' | 'messenger' | 'instagram' | 'whatsapp' | 'fb_comment';
+  channel: 'website' | 'messenger' | 'instagram' | 'whatsapp' | 'fb_comment' | 'sms';
   externalId: string;
   postId?: string;
   postMessage?: string;
@@ -180,6 +186,8 @@ function ChannelBadge({ channel }: { channel: string }) {
       ? 'FB Comment'
       : channel === 'instagram'
       ? 'Instagram'
+      : channel === 'sms'
+      ? 'SIM SMS'
       : 'Website';
   return (
     <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 capitalize font-semibold">
@@ -198,8 +206,10 @@ export default function UnifiedInboxPage() {
     instagram: 0,
     whatsapp: 0,
     fb_comment: 0,
+    sms: 0,
     archived: 0,
   });
+  const [callHistoryTick, setCallHistoryTick] = useState(0);
   const [commentReplyMode, setCommentReplyMode] = useState<'public' | 'private'>('public');
   const [expandPost, setExpandPost] = useState(false);
   const [showChatMenu, setShowChatMenu] = useState(false);
@@ -557,6 +567,8 @@ export default function UnifiedInboxPage() {
                 data: { channel: 'unified-inbox' },
               })
             );
+          } else if (parsed.event === 'call-updated') {
+            setCallHistoryTick((t) => t + 1);
           } else if (parsed.event === 'message-status' && parsed.data) {
             const payload = typeof parsed.data === 'string' ? JSON.parse(parsed.data) : parsed.data;
             const convId = payload?.conversationId;
@@ -1418,6 +1430,7 @@ export default function UnifiedInboxPage() {
               </>
             )}
           </Badge>
+          <PhoneCompanionButton />
           <Button
             variant="outline"
             size="sm"
@@ -1473,6 +1486,7 @@ export default function UnifiedInboxPage() {
               { id: 'fb_comment', label: 'Facebook comments', count: counts.fb_comment || 0 },
               { id: 'instagram', label: 'Instagram', count: counts.instagram },
               { id: 'whatsapp', label: 'WhatsApp', count: counts.whatsapp },
+              { id: 'sms', label: 'SMS', count: counts.sms || 0 },
               { id: 'archived', label: 'Archived', count: counts.archived || 0 },
             ] as { id: ChannelFilter; label: string; count: number }[]
           ).map((tab) => {
@@ -1690,9 +1704,26 @@ export default function UnifiedInboxPage() {
                         <ChannelBadge channel={activeConv.channel} />
                       </span>
                     </div>
-                    <p className="hidden lg:block text-[10px] sm:text-[11px] text-muted-foreground truncate">
-                      {[activeConv.customerPhone, activeConv.customerEmail].filter(Boolean).join(' • ') || activeConv.externalId}
-                    </p>
+                    <div className="hidden lg:flex items-center gap-1.5 text-[10px] sm:text-[11px] text-muted-foreground">
+                      <span className="truncate">
+                        {[activeConv.customerPhone, activeConv.customerEmail].filter(Boolean).join(' • ') || activeConv.externalId}
+                      </span>
+                      {(activeConv.customerPhone || (activeConv.channel === 'sms' ? activeConv.externalId : '')) && (
+                        <>
+                          <ClickToCallButton
+                            phone={activeConv.customerPhone || activeConv.externalId}
+                            customerName={getConversationDisplayName(activeConv)}
+                            conversationId={activeConv._id}
+                            onTriggered={() => setCallHistoryTick((t) => t + 1)}
+                          />
+                          <ClickToSmsButton
+                            phone={activeConv.customerPhone || activeConv.externalId}
+                            customerName={getConversationDisplayName(activeConv)}
+                            conversationId={activeConv._id}
+                          />
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -2484,6 +2515,12 @@ export default function UnifiedInboxPage() {
                   Save Details
                 </Button>
               </div>
+
+              {/* Call Logs History */}
+              <CustomerCallHistory
+                phone={activeConv.customerPhone || (activeConv.channel === 'sms' ? activeConv.externalId : '')}
+                refreshKey={callHistoryTick}
+              />
 
               {/* Quick Order + Customer Order History (Extension-level actions) */}
               <div className="pt-2 border-t border-border space-y-2">

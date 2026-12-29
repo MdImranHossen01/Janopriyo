@@ -18,6 +18,11 @@ import {
 import { Badge } from '@/components/ui/badge';
 import OrderDetailsDialog from '@/components/admin/OrderDetailsDialog';
 import ManualOrderDialog from '@/components/admin/ManualOrderDialog';
+import {
+  PhoneCompanionButton,
+  ClickToCallButton,
+  ClickToSmsButton,
+} from '@/components/admin/PhoneCallCompanion';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -947,6 +952,7 @@ function OrdersContent() {
           >
             <Plus className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" /> Manual Order
           </Button>
+          <PhoneCompanionButton />
           {/* Desktop-only Export Button */}
           <Button onClick={exportToCSV} variant="outline" className="hidden md:flex font-bold shrink-0 h-9 px-2.5 text-xs sm:h-10 sm:px-4 sm:text-sm">
             <Download className="mr-1.5 sm:mr-2 h-3.5 w-3.5 sm:h-4 sm:w-4" /> Export
@@ -1458,6 +1464,16 @@ function OrdersContent() {
                                 >
                                   <Copy className="h-3.5 w-3.5" />
                                 </button>
+                                <ClickToCallButton
+                                  phone={order.shippingAddress.phone}
+                                  customerName={order.shippingAddress?.fullName}
+                                  orderId={order._id}
+                                />
+                                <ClickToSmsButton
+                                  phone={order.shippingAddress.phone}
+                                  customerName={order.shippingAddress?.fullName}
+                                  orderId={order._id}
+                                />
                               </>
                             )}
                           </div>
@@ -1890,6 +1906,16 @@ function OrdersContent() {
                           >
                             <Copy className="h-3.5 w-3.5" />
                           </button>
+                          <ClickToCallButton
+                            phone={phone}
+                            customerName={order.shippingAddress?.fullName}
+                            orderId={order._id}
+                          />
+                          <ClickToSmsButton
+                            phone={phone}
+                            customerName={order.shippingAddress?.fullName}
+                            orderId={order._id}
+                          />
                         </div>
                         <div className="flex items-center gap-2">
                           {Boolean((order as any).metaTracking?.purchaseEventSent || (order as any).purchaseEventSent) && (

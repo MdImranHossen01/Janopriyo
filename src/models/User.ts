@@ -9,6 +9,18 @@ export interface IUser extends Document {
   isWarehouseManager?: boolean;
   image?: string;
   phone?: string;
+  callDeviceToken?: string;
+  callDevicePhone?: string;
+  callDeviceName?: string;
+  callDeviceLastSeenAt?: Date;
+  callDevicePreferredSim?: number;
+  callDeviceSims?: {
+    slot: number;
+    carrier?: string;
+    number?: string;
+    subscriptionId?: number;
+  }[];
+  autoStatusSmsEnabled?: boolean;
   lastActive?: Date;
   googleId?: string;
   resetPasswordToken?: string;
@@ -56,6 +68,20 @@ const UserSchema: Schema<IUser> = new Schema(
     isWarehouseManager: { type: Boolean, default: false },
     image: { type: String },
     phone: { type: String },
+    callDeviceToken: { type: String, index: true, sparse: true },
+    callDevicePhone: { type: String },
+    callDeviceName: { type: String },
+    callDeviceLastSeenAt: { type: Date },
+    callDevicePreferredSim: { type: Number, default: 0 },
+    callDeviceSims: [
+      {
+        slot: { type: Number },
+        carrier: { type: String },
+        number: { type: String },
+        subscriptionId: { type: Number },
+      },
+    ],
+    autoStatusSmsEnabled: { type: Boolean, default: true },
     googleId: { type: String },
     resetPasswordToken: { type: String, select: false },
     resetPasswordExpires: { type: Date },

@@ -870,6 +870,52 @@ export async function POST(req: NextRequest) {
       console.error('Failed to purge out-of-stock product cache:', e);
     }
 
+    // Auto-verify order if matching bKash/Nagad/Rocket payment SMS was already received
+    try {
+      if (
+        newOrder.paymentStatus === 'Pending' &&
+        (manualPaymentDetails?.transactionId || manualPaymentDetails?.senderNumber)
+      ) {
+        const { default: MobilePaymentSms } = await import('@/models/MobilePaymentSms');
+        const orClauses: any[] = [];
+        if (manualPaymentDetails?.transactionId?.trim()) {
+          const escapedTrx = manualPaymentDetails.transactionId.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          orClauses.push({ trxId: { $regex: `^${escapedTrx}$`, $options: 'i' } });
+        }
+        const senderLast10 = String(manualPaymentDetails?.senderNumber || '').replace(/\D/g, '').slice(-10);
+        if (senderLast10.length >= 9) {
+          const cutoff48h = new Date(Date.now() - 48 * 60 * 60 * 1000);
+          orClauses.push({
+            senderNumber: { $regex: `${senderLast10}$` },
+            amount: { $gte: Number(newOrder.totalAmount) - 2, $lte: Number(newOrder.totalAmount) + 2 },
+            receivedAt: { $gte: cutoff48h },
+          });
+        }
+        if (orClauses.length > 0) {
+          const matchedSms: any = await MobilePaymentSms.findOne({
+            status: 'unmatched',
+            $or: orClauses,
+          }).sort({ receivedAt: -1 });
+          if (matchedSms) {
+            const autoTag = `[Auto-verified via ${matchedSms.provider} SMS: ${matchedSms.trxId} • ৳${matchedSms.amount}]`;
+            await Order.findByIdAndUpdate(newOrder._id, {
+              $set: {
+                paymentStatus: 'Paid',
+                status: 'Paid',
+                transactionId: matchedSms.trxId,
+                internalNote: newOrder.internalNote ? `${newOrder.internalNote}\n${autoTag}` : autoTag,
+              },
+            });
+            matchedSms.status = 'verified';
+            matchedSms.matchedOrderId = newOrder._id;
+            await matchedSms.save();
+          }
+        }
+      }
+    } catch (payVerifyErr) {
+      console.error('[Order Auto Payment SMS Verify Error]', payVerifyErr);
+    }
+
     // Instant Telegram & Web Push Notifications Alert
     try {
       const { sendTelegramOrderNotification, checkAndNotifyLowStock } = await import('@/lib/telegram');
