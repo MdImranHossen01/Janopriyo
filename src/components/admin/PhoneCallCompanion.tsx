@@ -119,10 +119,7 @@ export function ClickToCallButton({
       if (data.deviceOnline) {
         toast.success(`Dialing ${phone} on your Android phone...`);
       } else {
-        toast.info(`Call logged! Phone app offline — opening dialer (pair Android Companion for 1-click SIM dial)`);
-        if (typeof window !== 'undefined') {
-          window.location.href = `tel:${cleanDigits}`;
-        }
+        toast.info(`Call signal sent to your Android phone! (Make sure Janopriyo Call Companion is running in background)`);
       }
     } catch (err: any) {
       toast.error(err?.message || 'Could not trigger call');
