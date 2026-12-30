@@ -1035,7 +1035,20 @@ function UsersContent() {
       </Dialog>
 
       {/* Assign Role / Add User Modal */}
-      <Dialog open={isAssignAdminOpen} onOpenChange={setIsAssignAdminOpen}>
+      <Dialog
+        open={isAssignAdminOpen}
+        onOpenChange={(open) => {
+          setIsAssignAdminOpen(open);
+          if (!open) {
+            setAdminEmail('');
+            setAdminName('');
+            setAdminPassword('');
+            setAdminImage('');
+            setAssignRole('admin');
+            setSelectedPermissions(DEFAULT_MANAGER_PERMISSIONS);
+          }
+        }}
+      >
         <DialogContent className={`${assignRole === 'manager' || assignRole === 'moderator' ? 'sm:max-w-[640px]' : 'sm:max-w-[500px]'} p-0 overflow-hidden rounded-3xl border-none shadow-2xl flex flex-col max-h-[92vh] transition-all`}>
           <div className="bg-primary p-5 text-primary-foreground relative overflow-hidden shrink-0">
             <DialogHeader className="relative z-10">
