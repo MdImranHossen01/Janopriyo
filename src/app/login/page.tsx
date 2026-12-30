@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { Logo } from '@/components/ui/logo';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { useSettings } from '@/components/SettingsProvider';
+import { getFirstAllowedAdminRoute } from '@/lib/admin-permissions';
 import { AuthV2Shell } from '@/components/templates/auth/AuthV2Shell';
 import { AuthV3Shell } from '@/components/templates/auth/AuthV3Shell';
 import { AuthV4Shell } from '@/components/templates/auth/AuthV4Shell';
@@ -62,8 +63,10 @@ export default function LoginPage() {
         router.replace(callbackUrl);
       } else if (role === 'store_manager') {
         router.replace('/admin/orders');
-      } else if (role === 'admin' || role === 'super_admin' || role === 'manager' || role === 'moderator') {
+      } else if (role === 'admin' || role === 'super_admin') {
         router.replace('/admin/dashboard');
+      } else if (role === 'manager' || role === 'moderator') {
+        router.replace(getFirstAllowedAdminRoute(role, (session.user as any)?.adminPermissions));
       } else if (role === 'reseller') {
         router.replace('/reseller/dashboard');
       } else {
@@ -105,8 +108,10 @@ export default function LoginPage() {
           const role = (sessionRes?.user as any)?.role;
           if (role === 'store_manager') {
             router.replace('/admin/orders');
-          } else if (role === 'admin' || role === 'super_admin' || role === 'manager' || role === 'moderator') {
+          } else if (role === 'admin' || role === 'super_admin') {
             router.replace('/admin/dashboard');
+          } else if (role === 'manager' || role === 'moderator') {
+            router.replace(getFirstAllowedAdminRoute(role, (sessionRes?.user as any)?.adminPermissions));
           } else if (role === 'reseller') {
             router.replace('/reseller/dashboard');
           } else {
