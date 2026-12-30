@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import { useSession, signOut } from "next-auth/react"
 import { handleSignOut } from "@/lib/logout"
+import { isSidebarItemAllowed } from "@/lib/admin-permissions"
 import {
   ChevronRight,
   LayoutDashboard,
@@ -540,6 +541,7 @@ function NavMain({
   pathname,
   searchParams,
   role,
+  adminPermissions,
   showVercelUsage,
   showUnifiedInbox,
 }: {
@@ -547,6 +549,7 @@ function NavMain({
   pathname: string;
   searchParams: ReturnType<typeof useSearchParams> | null;
   role?: string;
+  adminPermissions?: string[];
   showVercelUsage?: boolean;
   showUnifiedInbox?: boolean;
 }) {
@@ -554,39 +557,17 @@ function NavMain({
 
   const isWarehouseManager = role === 'store_manager';
   const isLimitedStaff = role === 'manager' || role === 'moderator';
-  const allowedPrefixes = isWarehouseManager
-    ? ["/admin/orders", "/admin/courier-hub"]
-    : [
-        "/admin/dashboard",
-        "/admin/products",
-        "/admin/categories",
-        "/admin/brands",
-        "/admin/combos",
-        "/admin/upcoming-expiry",
-        "/admin/low-stock",
-        "/admin/orders",
-        "/admin/courier-hub",
-        "/admin/offers",
-        "/admin/chalans",
-        "/admin/bills",
-        "/admin/abandoned-carts",
-        "/admin/cms",
-        "/admin/landing-pages",
-        "/admin/catalog",
-        "/admin/blogs",
-        "/admin/fraud-checker",
-        "/admin/inbox"
-      ];
 
   const filteredItems = items.map(item => ({
     ...item,
     items: item.items.filter((subItem: any) => {
-      if (subItem.superOnly && role !== 'super_admin') return false;
+      if (subItem.url === '/admin/system-design' && role !== 'super_admin') return false;
       if (subItem.requiresVercelUsage && !showVercelUsage) return false;
       if (subItem.requiresUnifiedInbox && !showUnifiedInbox) return false;
       if (isLimitedStaff || isWarehouseManager) {
-        return allowedPrefixes.some(prefix => subItem.url === prefix || subItem.url.startsWith(prefix + "/") || subItem.url.startsWith(prefix + "?"));
+        return isSidebarItemAllowed(subItem.url, role, adminPermissions);
       }
+      if (subItem.superOnly && role !== 'super_admin') return false;
       return true;
     })
   })).filter(item => item.items.length > 0);
@@ -618,17 +599,19 @@ function NavMainWithSearchParams({
   items,
   pathname,
   role,
+  adminPermissions,
   showVercelUsage,
   showUnifiedInbox,
 }: {
   items: typeof data.navMain;
   pathname: string;
   role?: string;
+  adminPermissions?: string[];
   showVercelUsage?: boolean;
   showUnifiedInbox?: boolean;
 }) {
   const searchParams = useSearchParams();
-  return <NavMain items={items} pathname={pathname} searchParams={searchParams} role={role} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} />;
+  return <NavMain items={items} pathname={pathname} searchParams={searchParams} role={role} adminPermissions={adminPermissions} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} />;
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -638,6 +621,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const settings = useSettings()
   const { brandName } = settings
   const role = (session?.user as any)?.role
+  const adminPermissions = (session?.user as any)?.adminPermissions as string[] | undefined
   const user = session?.user
   const [showVercelUsage, setShowVercelUsage] = React.useState<boolean>(
     Boolean(settings?.vercelUsageConfig?.showToAdmin)
@@ -702,8 +686,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
 
       <SidebarContent className="gap-0 bg-[#0a152e] scrollbar-thin scrollbar-thumb-slate-800">
-        <React.Suspense fallback={<NavMain items={data.navMain} pathname={pathname} searchParams={null} role={role} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} />}>
-          <NavMainWithSearchParams items={data.navMain} pathname={pathname} role={role} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} />
+        <React.Suspense fallback={<NavMain items={data.navMain} pathname={pathname} searchParams={null} role={role} adminPermissions={adminPermissions} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} />}>
+          <NavMainWithSearchParams items={data.navMain} pathname={pathname} role={role} adminPermissions={adminPermissions} showVercelUsage={showVercelUsage} showUnifiedInbox={showUnifiedInbox} />
         </React.Suspense>
       </SidebarContent>
 

@@ -56,12 +56,18 @@ import {
   DialogTitle,
 } from"@/components/ui/dialog";
 import { MobileDataCard, MobileDataRow } from '@/components/common/MobileDataCard';
+import { AdminPermissionsSelector } from '@/components/admin/AdminPermissionsSelector';
+import {
+  DEFAULT_MANAGER_PERMISSIONS,
+  DEFAULT_MODERATOR_PERMISSIONS,
+} from '@/lib/admin-permissions';
 
 interface UserData {
   _id: string;
   name: string;
   email: string;
   role: string;
+  adminPermissions?: string[];
   image?: string;
   phone?: string;
   addresses?: any[];
@@ -113,7 +119,34 @@ function UsersContent() {
   const [adminPassword, setAdminPassword] = useState('');
   const [adminImage, setAdminImage] = useState('');
   const [assignRole, setAssignRole] = useState<'admin' | 'manager' | 'moderator' | 'store_manager' | 'user'>('admin');
+  const [selectedPermissions, setSelectedPermissions] = useState<string[]>(DEFAULT_MANAGER_PERMISSIONS);
   const [isAssigning, setIsAssigning] = useState(false);
+
+  const handleSelectAssignRole = (nextRole: 'admin' | 'manager' | 'moderator' | 'store_manager' | 'user') => {
+    setAssignRole(nextRole);
+    if (nextRole === 'manager') {
+      setSelectedPermissions(DEFAULT_MANAGER_PERMISSIONS);
+    } else if (nextRole === 'moderator') {
+      setSelectedPermissions(DEFAULT_MODERATOR_PERMISSIONS);
+    }
+  };
+
+  const openEditPermissionsModal = (user: UserData) => {
+    const targetRole = (user.role === 'moderator' ? 'moderator' : 'manager') as 'manager' | 'moderator';
+    setAdminEmail(user.email || user.phone || '');
+    setAdminName(user.name || '');
+    setAdminPassword('');
+    setAdminImage(user.image || '');
+    setAssignRole(targetRole);
+    setSelectedPermissions(
+      Array.isArray(user.adminPermissions)
+        ? user.adminPermissions
+        : targetRole === 'moderator'
+          ? DEFAULT_MODERATOR_PERMISSIONS
+          : DEFAULT_MANAGER_PERMISSIONS
+    );
+    setIsAssignAdminOpen(true);
+  };
   const [isExporting, setIsExporting] = useState(false);
 
   const { data: session } = useSession();
@@ -357,6 +390,12 @@ function UsersContent() {
     e.preventDefault();
     if (!adminEmail.trim()) return;
 
+    const isStaffRole = assignRole === 'manager' || assignRole === 'moderator';
+    if (isStaffRole && selectedPermissions.length === 0) {
+      toast.error('Please select at least one menu permission for Manager/Moderator');
+      return;
+    }
+
     setIsAssigning(true);
     try {
       const response = await fetch('/api/admin/users', {
@@ -368,6 +407,7 @@ function UsersContent() {
           password: adminPassword.trim() || undefined,
           image: adminImage || undefined,
           role: assignRole,
+          ...(isStaffRole ? { adminPermissions: selectedPermissions } : {}),
         }),
       });
 
@@ -380,6 +420,7 @@ function UsersContent() {
         setAdminPassword('');
         setAdminImage('');
         setAssignRole('admin');
+        setSelectedPermissions(DEFAULT_MANAGER_PERMISSIONS);
         setIsAssignAdminOpen(false);
         fetchUsers();
       } else {
@@ -519,10 +560,15 @@ function UsersContent() {
           {(isSuperAdmin || (session?.user as any)?.role === 'admin') && (
             <Button 
               onClick={() => {
+                setAdminEmail('');
+                setAdminName('');
+                setAdminPassword('');
+                setAdminImage('');
                 setAssignRole('admin');
+                setSelectedPermissions(DEFAULT_MANAGER_PERMISSIONS);
                 setIsAssignAdminOpen(true);
               }}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-full px-4 h-9 text-xs shadow-md shadow-blue-200 border-none flex items-center gap-1.5"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full px-4 h-9 text-xs shadow-md border-none flex items-center gap-1.5"
             >
               <UserCog className="h-3.5 w-3.5" />
               Assign Role / Add User
@@ -704,6 +750,15 @@ function UsersContent() {
                           
                           <DropdownMenuGroup>
                             <DropdownMenuLabel className="text-[10px] font-black uppercase text-muted-foreground px-2 py-1.5">Management</DropdownMenuLabel>
+
+                            {(user.role === 'manager' || user.role === 'moderator') && (
+                              <DropdownMenuItem
+                                onClick={() => openEditPermissionsModal(user)}
+                                className="cursor-pointer text-primary font-bold text-xs"
+                              >
+                                <ShieldCheck className="mr-2 h-3.5 w-3.5" /> Edit Permissions
+                              </DropdownMenuItem>
+                            )}
                             
                             {user.role !== 'admin' && (
                               <DropdownMenuItem 
@@ -823,6 +878,11 @@ function UsersContent() {
                             className="text-amber-600 focus:text-amber-700 font-bold text-xs"
                           >
                             <KeyRound className="mr-1.5 h-3.5 w-3.5 text-amber-600" /> Login as User
+                          </DropdownMenuItem>
+                        )}
+                        {(user.role === 'manager' || user.role === 'moderator') && (
+                          <DropdownMenuItem onClick={() => openEditPermissionsModal(user)} className="text-primary font-bold text-xs">
+                            <ShieldCheck className="mr-1.5 h-3.5 w-3.5" /> Edit Permissions
                           </DropdownMenuItem>
                         )}
                         {user.role !== 'admin' && (
@@ -976,31 +1036,31 @@ function UsersContent() {
 
       {/* Assign Role / Add User Modal */}
       <Dialog open={isAssignAdminOpen} onOpenChange={setIsAssignAdminOpen}>
-        <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden rounded-3xl border-none shadow-2xl flex flex-col max-h-[92vh]">
-          <div className="bg-blue-600 p-5 text-white relative overflow-hidden shrink-0">
+        <DialogContent className={`${assignRole === 'manager' || assignRole === 'moderator' ? 'sm:max-w-[640px]' : 'sm:max-w-[500px]'} p-0 overflow-hidden rounded-3xl border-none shadow-2xl flex flex-col max-h-[92vh] transition-all`}>
+          <div className="bg-primary p-5 text-primary-foreground relative overflow-hidden shrink-0">
             <DialogHeader className="relative z-10">
-              <DialogTitle className="text-xl font-black tracking-tight text-white flex items-center gap-2">
+              <DialogTitle className="text-xl font-black tracking-tight text-primary-foreground flex items-center gap-2">
                 <UserCog className="h-5 w-5" />
-                Assign Role & Access
+                Assign Role &amp; Access
               </DialogTitle>
-              <p className="text-blue-100 text-xs mt-0.5">
-                Grant admin, manager, moderator, or user access using email or phone number.
+              <p className="text-primary-foreground/80 text-xs mt-0.5">
+                Grant admin, manager, moderator, store manager, or user access using email or phone number.
               </p>
             </DialogHeader>
           </div>
 
-          <form onSubmit={handleAssignAdmin} className="p-4 space-y-3.5 bg-white overflow-y-auto flex-1 text-xs">
+          <form onSubmit={handleAssignAdmin} className="p-4 space-y-3.5 bg-card overflow-y-auto flex-1 text-xs">
             {/* Role Selection */}
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider flex items-center justify-between">
-                <span>Assign Role <span className="text-red-500">*</span></span>
-                <span className="text-blue-600 capitalize font-bold text-[11px]">Selected: {assignRole}</span>
+              <label className="text-[10px] font-black text-muted-foreground uppercase tracking-wider flex items-center justify-between">
+                <span>Assign Role <span className="text-destructive">*</span></span>
+                <span className="text-primary capitalize font-bold text-[11px]">Selected: {assignRole}</span>
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { id: 'admin', label: 'Admin', desc: 'Full admin access' },
-                  { id: 'manager', label: 'Manager', desc: 'Products & Orders' },
-                  { id: 'moderator', label: 'Moderator', desc: 'Order review & CMS' },
+                  { id: 'manager', label: 'Manager', desc: 'Custom menu access' },
+                  { id: 'moderator', label: 'Moderator', desc: 'Custom menu access' },
                   { id: 'store_manager', label: 'Store Manager', desc: 'Own warehouse orders only' },
                   { id: 'user', label: 'User / Customer', desc: 'Standard account' },
                 ].map((r) => {
@@ -1009,20 +1069,20 @@ function UsersContent() {
                     <button
                       key={r.id}
                       type="button"
-                      onClick={() => setAssignRole(r.id as any)}
+                      onClick={() => handleSelectAssignRole(r.id as any)}
                       className={`p-2.5 rounded-xl border text-left transition-all relative ${
                         isSelected
-                          ? 'border-blue-600 bg-blue-50/70 text-blue-950 font-bold shadow-xs ring-1 ring-blue-600'
-                          : 'border-slate-200 bg-slate-50/60 hover:bg-slate-100/80 text-slate-600'
+                          ? 'border-primary bg-primary/10 text-foreground font-bold shadow-xs ring-1 ring-primary'
+                          : 'border-border bg-muted/40 hover:bg-muted text-muted-foreground'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold leading-tight">{r.label}</span>
                         {isSelected && (
-                          <span className="h-2 w-2 rounded-full bg-blue-600 ring-2 ring-blue-200" />
+                          <span className="h-2 w-2 rounded-full bg-primary ring-2 ring-primary/30" />
                         )}
                       </div>
-                      <p className="text-[10px] text-slate-500 font-normal leading-tight mt-1">
+                      <p className="text-[10px] text-muted-foreground font-normal leading-tight mt-1">
                         {r.desc}
                       </p>
                     </button>
@@ -1031,20 +1091,27 @@ function UsersContent() {
               </div>
             </div>
 
+            {(assignRole === 'manager' || assignRole === 'moderator') && (
+              <AdminPermissionsSelector
+                selectedPermissions={selectedPermissions}
+                onChange={setSelectedPermissions}
+              />
+            )}
+
             <div className="space-y-1">
-              <label className="text-[10px] font-black text-slate-400 uppercase">Full Name</label>
+              <label className="text-[10px] font-black text-muted-foreground uppercase">Full Name</label>
               <input
                 type="text"
                 value={adminName}
                 onChange={(e) => setAdminName(e.target.value)}
                 placeholder="e.g. John Doe"
-                className="w-full h-9 px-3 rounded-lg border-2 border-slate-100 bg-slate-50 focus:bg-white text-xs outline-none"
+                className="w-full h-9 px-3 rounded-lg border border-input bg-background text-foreground text-xs outline-none focus:border-primary"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-black text-slate-400 uppercase">
-                Email or Phone Number <span className="text-red-500">*</span>
+              <label className="text-[10px] font-black text-muted-foreground uppercase">
+                Email or Phone Number <span className="text-destructive">*</span>
               </label>
               <input
                 type="text"
@@ -1052,18 +1119,18 @@ function UsersContent() {
                 onChange={(e) => setAdminEmail(e.target.value)}
                 placeholder="email@example.com or 017xxxxxxxx"
                 required
-                className="w-full h-9 px-3 rounded-lg border-2 border-slate-100 bg-slate-50 focus:bg-white text-xs outline-none"
+                className="w-full h-9 px-3 rounded-lg border border-input bg-background text-foreground text-xs outline-none focus:border-primary"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-black text-slate-400 uppercase">Password</label>
+              <label className="text-[10px] font-black text-muted-foreground uppercase">Password</label>
               <input
                 type="password"
                 value={adminPassword}
                 onChange={(e) => setAdminPassword(e.target.value)}
                 placeholder="•••••••• (Optional for initial access)"
-                className="w-full h-9 px-3 rounded-lg border-2 border-slate-100 bg-slate-50 focus:bg-white text-xs outline-none"
+                className="w-full h-9 px-3 rounded-lg border border-input bg-background text-foreground text-xs outline-none focus:border-primary"
               />
             </div>
             
@@ -1081,7 +1148,7 @@ function UsersContent() {
                 type="submit" 
                 size="sm"
                 disabled={isAssigning}
-                className="flex-1 h-9 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white"
+                className="flex-1 h-9 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 {isAssigning ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
                 CONFIRM

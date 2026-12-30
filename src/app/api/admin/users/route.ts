@@ -4,6 +4,7 @@ import { logStaffActivity, buildFieldDiffs, formatDiffSummary, ACTIONS } from '@
 import connectToDatabase from '@/lib/db';
 import User from '@/models/User';
 import Order from '@/models/Order'; // Import to ensure model is registered
+import { sanitizeAdminPermissions } from '@/lib/admin-permissions';
 
 export async function GET(req: NextRequest) {
   try {
@@ -151,6 +152,7 @@ export async function GET(req: NextRequest) {
           name: 1,
           email: 1,
           role: 1,
+          adminPermissions: 1,
           image: 1,
           createdAt: 1,
           phone: 1,
@@ -199,7 +201,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const { email, emailOrPhone, name, password, image, role } = await req.json();
+    const { email, emailOrPhone, name, password, image, role, adminPermissions } = await req.json();
     const identifier = (emailOrPhone || email || '').trim();
 
     if (!identifier) {
@@ -208,6 +210,10 @@ export async function POST(req: NextRequest) {
 
     const allowedRoles = ['admin', 'manager', 'moderator', 'store_manager', 'user'];
     const targetRole = allowedRoles.includes(role) ? role : 'admin';
+    const isStaffRole = targetRole === 'manager' || targetRole === 'moderator';
+    const sanitizedPermissions = isStaffRole && Array.isArray(adminPermissions)
+      ? sanitizeAdminPermissions(adminPermissions)
+      : undefined;
     const roleLabels: Record<string, string> = {
       admin: 'Admin',
       manager: 'Manager',
@@ -235,6 +241,13 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ message: 'Cannot modify super_admin user role' }, { status: 403 });
         }
         user.role = targetRole;
+        if (isStaffRole) {
+          if (sanitizedPermissions !== undefined) {
+            user.adminPermissions = sanitizedPermissions;
+          }
+        } else {
+          user.adminPermissions = undefined;
+        }
         if (name) user.name = name;
         if (image) user.image = image;
         if (password && password.length >= 6) user.password = password; // pre-save hook hashes password
@@ -244,6 +257,7 @@ export async function POST(req: NextRequest) {
           name: name || normalizedEmail.split('@')[0],
           email: normalizedEmail,
           role: targetRole,
+          ...(isStaffRole && sanitizedPermissions !== undefined ? { adminPermissions: sanitizedPermissions } : {}),
           image: image || undefined,
           ...(password && password.length >= 6 ? { password } : {})
         });
@@ -269,6 +283,13 @@ export async function POST(req: NextRequest) {
         }
         user.role = targetRole;
         user.phone = normalizedPhone;
+        if (isStaffRole) {
+          if (sanitizedPermissions !== undefined) {
+            user.adminPermissions = sanitizedPermissions;
+          }
+        } else {
+          user.adminPermissions = undefined;
+        }
         if (name) user.name = name;
         if (image) user.image = image;
         if (password && password.length >= 6) user.password = password;
@@ -279,6 +300,7 @@ export async function POST(req: NextRequest) {
           email: `${normalizedPhone}@${process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'guest.com'}`,
           phone: normalizedPhone,
           role: targetRole,
+          ...(isStaffRole && sanitizedPermissions !== undefined ? { adminPermissions: sanitizedPermissions } : {}),
           image: image || undefined,
           ...(password && password.length >= 6 ? { password } : {})
         });
@@ -301,7 +323,8 @@ export async function POST(req: NextRequest) {
         name: user.name,
         email: user.email,
         phone: user.phone,
-        role: user.role
+        role: user.role,
+        adminPermissions: user.adminPermissions,
       }
     });
   } catch (error) {
@@ -320,7 +343,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const { userId, role, isWarehouseManager } = await req.json();
+    const { userId, role, isWarehouseManager, adminPermissions } = await req.json();
 
     if (!userId) {
       return NextResponse.json({ message: 'Invalid data' }, { status: 400 });
@@ -328,8 +351,9 @@ export async function PATCH(req: NextRequest) {
 
     const hasRoleUpdate = role !== undefined;
     const hasWarehouseFlagUpdate = typeof isWarehouseManager === 'boolean';
+    const hasPermissionsUpdate = Array.isArray(adminPermissions);
 
-    if (!hasRoleUpdate && !hasWarehouseFlagUpdate) {
+    if (!hasRoleUpdate && !hasWarehouseFlagUpdate && !hasPermissionsUpdate) {
       return NextResponse.json({ message: 'Invalid data' }, { status: 400 });
     }
 
@@ -360,6 +384,15 @@ export async function PATCH(req: NextRequest) {
       if (role === 'store_manager') {
         userToUpdate.isWarehouseManager = true;
       }
+      if (role === 'manager' || role === 'moderator') {
+        if (hasPermissionsUpdate) {
+          userToUpdate.adminPermissions = sanitizeAdminPermissions(adminPermissions);
+        }
+      } else {
+        userToUpdate.adminPermissions = undefined;
+      }
+    } else if (hasPermissionsUpdate && (userToUpdate.role === 'manager' || userToUpdate.role === 'moderator')) {
+      userToUpdate.adminPermissions = sanitizeAdminPermissions(adminPermissions);
     }
 
     if (hasWarehouseFlagUpdate) {

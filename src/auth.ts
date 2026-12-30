@@ -120,6 +120,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
           image: user.image,
           role: user.role,
           phone: user.phone,
+          adminPermissions: Array.isArray(user.adminPermissions) ? user.adminPermissions : undefined,
         };
       },
     }),
@@ -133,17 +134,22 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
         token.id = user.id;
         token.role = (user as any).role ?? 'user';
         token.image = user.image || token.picture;
+        if (Array.isArray((user as any).adminPermissions)) {
+          token.adminPermissions = (user as any).adminPermissions;
+        }
         if ((user as any).isImpersonated) {
           token.isImpersonated = true;
           token.impersonatorAdminId = (user as any).impersonatorAdminId;
         }
       }
 
-      // 2. Add DB-specific logic & refresh role if user was promoted/approved
+      // 2. Add DB-specific logic & refresh role/permissions if user was promoted/approved or permissions changed
       const currentUserId = user?.id || (token?.id as string | undefined);
       const shouldSyncWithDb =
         !!user ||
         token?.role === 'user' ||
+        token?.role === 'manager' ||
+        token?.role === 'moderator' ||
         (token?.role === 'reseller' && !token?.resellerId) ||
         trigger === 'update';
 
@@ -157,6 +163,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
             if (dbUser) {
               token.id = dbUser._id.toString();
               token.role = dbUser.role ?? 'user';
+              if (dbUser.role === 'manager' || dbUser.role === 'moderator') {
+                token.adminPermissions = Array.isArray(dbUser.adminPermissions)
+                  ? dbUser.adminPermissions
+                  : undefined;
+              } else {
+                delete token.adminPermissions;
+              }
               if (dbUser.phone) token.phone = dbUser.phone;
               if (dbUser.image) token.image = dbUser.image || user?.image || token.picture;
 

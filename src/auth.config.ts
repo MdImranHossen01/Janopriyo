@@ -7,6 +7,9 @@ export default {
       if (token && session.user) {
         session.user.id = token.id as string;
         (session.user as any).role = token.role ?? 'user';
+        (session.user as any).adminPermissions = Array.isArray(token.adminPermissions)
+          ? token.adminPermissions
+          : undefined;
         (session.user as any).phone = token.phone as string;
         (session.user as any).resellerId = token.resellerId as string;
         (session.user as any).isImpersonated = !!token.isImpersonated;
