@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { useAppSelector } from '@/store/hooks';
 import { useSession, signOut } from 'next-auth/react';
 import { handleSignOut } from '@/lib/logout';
+import { getFirstAllowedAdminRoute } from '@/lib/admin-permissions';
 import { toast } from 'sonner';
 import { CartDrawer } from '@/components/layout/CartDrawer';
 import {
@@ -319,6 +320,18 @@ export default function NavbarV3() {
                             </Link>
                           </DropdownMenuItem>
                         </>
+                      )}
+
+                      {((session.user as any)?.role === 'manager' || (session.user as any)?.role === 'moderator') && (
+                        <DropdownMenuItem asChild>
+                          <Link
+                            prefetch={false}
+                            href={getFirstAllowedAdminRoute((session.user as any)?.role, (session.user as any)?.adminPermissions)}
+                            className="cursor-pointer"
+                          >
+                            <LayoutDashboard className="mr-2 h-4 w-4" /> {(session.user as any)?.role === 'manager' ? 'Manager Panel' : 'Moderator Panel'}
+                          </Link>
+                        </DropdownMenuItem>
                       )}
 
                       {(session.user as any)?.role === 'reseller' && (

@@ -28,6 +28,7 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSession, signOut } from 'next-auth/react';
 import { handleSignOut } from '@/lib/logout';
+import { getFirstAllowedAdminRoute } from '@/lib/admin-permissions';
 import Swal from 'sweetalert2';
 import { toast } from 'sonner';
 import { UserAvatar } from '@/components/ui/user-avatar';
@@ -490,6 +491,16 @@ export function MobileBottomNavbar() {
                           <Truck className="h-5 w-5 text-primary" /> Manage Orders
                         </Link>
                       </>
+                    )}
+
+                    {((session.user as any)?.role === 'manager' || (session.user as any)?.role === 'moderator') && (
+                      <Link prefetch={false}
+                        href={getFirstAllowedAdminRoute((session.user as any)?.role, (session.user as any)?.adminPermissions)}
+                        onClick={() => setIsAccountOpen(false)}
+                        className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-muted text-sm font-medium transition-colors"
+                      >
+                        <LayoutDashboard className="h-5 w-5 text-primary" /> {(session.user as any)?.role === 'manager' ? 'Manager Panel' : 'Moderator Panel'}
+                      </Link>
                     )}
 
                     {(session.user as any)?.role === 'reseller' && (

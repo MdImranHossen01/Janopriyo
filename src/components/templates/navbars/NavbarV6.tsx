@@ -25,6 +25,7 @@ import {
 import { useAppSelector } from '@/store/hooks';
 import { useSession } from 'next-auth/react';
 import { handleSignOut } from '@/lib/logout';
+import { getFirstAllowedAdminRoute } from '@/lib/admin-permissions';
 import { CartDrawer } from '@/components/layout/CartDrawer';
 import { ModeToggle } from '@/components/mode-toggle';
 import { useSettings } from '@/components/SettingsProvider';
@@ -354,6 +355,16 @@ export default function NavbarV6() {
                           </Link>
                         </DropdownMenuItem>
                       </>
+                    ) : (userRole === 'manager' || userRole === 'moderator') ? (
+                      <DropdownMenuItem asChild>
+                        <Link
+                          prefetch={false}
+                          href={getFirstAllowedAdminRoute(userRole, (session.user as any)?.adminPermissions)}
+                          className="cursor-pointer"
+                        >
+                          <LayoutDashboard className="mr-2 h-4 w-4" /> {userRole === 'manager' ? 'Manager Panel' : 'Moderator Panel'}
+                        </Link>
+                      </DropdownMenuItem>
                     ) : userRole === 'reseller' ? (
                       <>
                         <DropdownMenuItem asChild>
