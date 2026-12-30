@@ -5,10 +5,11 @@ import dbConnect from '@/lib/db';
 import ResellerWalletTransaction from '@/models/ResellerWalletTransaction';
 import Reseller from '@/models/Reseller';
 import mongoose from 'mongoose';
+import { hasAdminApiAccess } from '@/lib/admin-permissions';
 
 export async function GET(request: NextRequest) {
   const session = await auth();
-  if (!session?.user || !['admin', 'super_admin'].includes((session.user as any).role)) {
+  if (!session?.user || !hasAdminApiAccess(session, ['/admin/payouts'])) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   const session = await auth();
-  if (!session?.user || !['admin', 'super_admin'].includes((session.user as any).role)) {
+  if (!session?.user || !hasAdminApiAccess(session, ['/admin/payouts'])) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

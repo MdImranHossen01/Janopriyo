@@ -4,14 +4,22 @@ import { logStaffActivity, buildFieldDiffs, formatDiffSummary, ACTIONS } from '@
 import connectToDatabase from '@/lib/db';
 import User from '@/models/User';
 import Order from '@/models/Order'; // Import to ensure model is registered
-import { sanitizeAdminPermissions } from '@/lib/admin-permissions';
+import { sanitizeAdminPermissions, hasAdminApiAccess } from '@/lib/admin-permissions';
 
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
-    const userRole = (session?.user as any)?.role;
-    
-    if (!session || (userRole !== 'admin' && userRole !== 'super_admin')) {
+    if (
+      !session ||
+      !hasAdminApiAccess(session, [
+        '/admin/users',
+        '/admin/users?role=user',
+        '/admin/users?role=reseller',
+        '/admin/users?role=admin',
+        '/admin/users?role=manager',
+        '/admin/users?role=moderator',
+      ])
+    ) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 

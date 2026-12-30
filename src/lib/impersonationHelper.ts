@@ -47,6 +47,7 @@ export async function verifyImpersonationToken(token: string) {
       image: targetUser.image,
       role: targetUser.role,
       phone: targetUser.phone,
+      adminPermissions: Array.isArray(targetUser.adminPermissions) ? targetUser.adminPermissions : undefined,
       isImpersonated: !payload.isExit,
       impersonatorAdminId: payload.isExit ? undefined : payload.adminId,
     };

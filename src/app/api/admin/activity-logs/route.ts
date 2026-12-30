@@ -3,11 +3,16 @@ import { auth } from '@/auth';
 import dbConnect from '@/lib/db';
 import ActivityLog from '@/models/ActivityLog';
 import { MOTHER_STAFF_ROLES } from '@/lib/activityLogger';
+import { hasAdminApiAccess } from '@/lib/admin-permissions';
 
 export async function GET(request: NextRequest) {
   const session = await auth();
   const role = (session?.user as any)?.role;
-  if (!session?.user || role !== 'super_admin') {
+  const canViewLogs =
+    role === 'super_admin' ||
+    ((role === 'manager' || role === 'moderator') &&
+      hasAdminApiAccess(session, ['/admin/activity-logs']));
+  if (!session?.user || !canViewLogs) {
     return NextResponse.json({ error: 'Forbidden: Super Admin access required' }, { status: 403 });
   }
 

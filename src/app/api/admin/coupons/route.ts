@@ -3,11 +3,12 @@ import { auth } from '@/auth';
 import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import connectToDatabase from '@/lib/db';
 import Coupon from '@/models/Coupon';
+import { hasAdminApiAccess } from '@/lib/admin-permissions';
 
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
-    if (!session || !(['admin', 'super_admin'].includes((session?.user as any)?.role))) {
+    if (!session || !hasAdminApiAccess(session, ['/admin/coupons'])) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const session = await auth();
-    if (!session || !(['admin', 'super_admin'].includes((session?.user as any)?.role))) {
+    if (!session || !hasAdminApiAccess(session, ['/admin/coupons'])) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 

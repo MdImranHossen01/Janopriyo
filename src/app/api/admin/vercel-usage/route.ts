@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import connectToDatabase from '@/lib/db';
 import GlobalSettings from '@/models/GlobalSettings';
+import { hasAdminApiAccess } from '@/lib/admin-permissions';
 
 export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
     const session = await auth();
     const role = (session?.user as any)?.role;
 
-    if (!session || !session.user || !['admin', 'super_admin', 'manager'].includes(role)) {
+    if (!session || !session.user || !hasAdminApiAccess(session, ['/admin/cloud-usage'])) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

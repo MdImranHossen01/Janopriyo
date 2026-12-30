@@ -4,10 +4,11 @@ import { logStaffActivity, ACTIONS } from '@/lib/activityLogger';
 import dbConnect from '@/lib/db';
 import Reseller from '@/models/Reseller';
 import User from '@/models/User';
+import { hasAdminApiAccess } from '@/lib/admin-permissions';
 
 export async function GET(request: NextRequest) {
   const session = await auth();
-  if (!session?.user || !['admin', 'super_admin'].includes((session.user as any).role)) {
+  if (!session?.user || !hasAdminApiAccess(session, ['/admin/resellers', '/admin/resellers?status=pending'])) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   const session = await auth();
-  if (!session?.user || !['admin', 'super_admin'].includes((session.user as any).role)) {
+  if (!session?.user || !hasAdminApiAccess(session, ['/admin/resellers', '/admin/resellers?status=pending'])) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -222,7 +223,7 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   const session = await auth();
-  if (!session?.user || !['admin', 'super_admin'].includes((session.user as any).role)) {
+  if (!session?.user || !hasAdminApiAccess(session, ['/admin/resellers', '/admin/resellers?status=pending'])) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

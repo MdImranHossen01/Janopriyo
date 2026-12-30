@@ -159,7 +159,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
           const mongoose = (await import('mongoose')).default;
           
           if (mongoose.Types.ObjectId.isValid(currentUserId)) {
-            const dbUser = await User.findById(currentUserId);
+            const dbUser = await User.findById(currentUserId)
+              .select('role phone image adminPermissions')
+              .lean();
             if (dbUser) {
               token.id = dbUser._id.toString();
               token.role = dbUser.role ?? 'user';

@@ -5,12 +5,20 @@ import BusinessLoan from '@/models/BusinessLoan';
 import LoanProvider from '@/models/LoanProvider';
 import LedgerAccount from '@/models/LedgerAccount';
 import { logLedgerTransaction } from '@/lib/ledgerHelper';
+import { hasAdminApiAccess } from '@/lib/admin-permissions';
 
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
-    const userRole = (session?.user as any)?.role;
-    if (!session || !['admin', 'super_admin', 'manager'].includes(userRole)) {
+    if (
+      !session ||
+      !hasAdminApiAccess(session, [
+        '/admin/loans',
+        '/admin/loans/providers',
+        '/admin/loans/providers/new',
+        '/admin/loans/upcoming',
+      ])
+    ) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
@@ -50,8 +58,15 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const session = await auth();
-    const userRole = (session?.user as any)?.role;
-    if (!session || !['admin', 'super_admin'].includes(userRole)) {
+    if (
+      !session ||
+      !hasAdminApiAccess(session, [
+        '/admin/loans',
+        '/admin/loans/providers',
+        '/admin/loans/providers/new',
+        '/admin/loans/upcoming',
+      ])
+    ) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 

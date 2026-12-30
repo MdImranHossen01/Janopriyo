@@ -3,12 +3,12 @@ import mongoose from 'mongoose';
 import { auth } from '@/auth';
 import connectDB from '@/lib/db';
 import Subscriber from '@/models/Subscriber';
+import { hasAdminApiAccess } from '@/lib/admin-permissions';
 
 export async function GET() {
   try {
     const session = await auth();
-    const userRole = (session?.user as any)?.role;
-    if (!session || !['admin', 'super_admin'].includes(userRole)) {
+    if (!session || !hasAdminApiAccess(session, ['/admin/subscribers'])) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
@@ -24,8 +24,7 @@ export async function GET() {
 export async function DELETE(req: NextRequest) {
   try {
     const session = await auth();
-    const userRole = (session?.user as any)?.role;
-    if (!session || !['admin', 'super_admin'].includes(userRole)) {
+    if (!session || !hasAdminApiAccess(session, ['/admin/subscribers'])) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 

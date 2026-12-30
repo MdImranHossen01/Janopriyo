@@ -7,6 +7,7 @@ import Product from '@/models/Product';
 import User from '@/models/User';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
+import { hasAdminApiAccess } from '@/lib/admin-permissions';
 
 export async function POST(req: NextRequest) {
   let session: mongoose.ClientSession | null = null;
@@ -15,7 +16,11 @@ export async function POST(req: NextRequest) {
     const sessionUser = await auth();
     const userRole = (sessionUser?.user as any)?.role;
 
-    if (!sessionUser?.user || !(['admin', 'super_admin', 'manager', 'showroom_manager'].includes(userRole))) {
+    if (
+      !sessionUser?.user ||
+      (!hasAdminApiAccess(sessionUser, ['/admin/orders', '/admin/courier-hub']) &&
+        !['store_manager', 'showroom_manager'].includes(userRole))
+    ) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 

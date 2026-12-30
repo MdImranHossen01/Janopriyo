@@ -299,3 +299,15 @@ export function getFirstAllowedAdminRoute(
   const effective = getEffectivePermissions(role, adminPermissions);
   return effective[0] || '/dashboard';
 }
+
+export function hasAdminApiAccess(
+  session: { user?: any } | null | undefined,
+  requiredUrls: string[]
+): boolean {
+  const role = session?.user?.role as string | undefined;
+  if (!role) return false;
+  if (role === 'super_admin' || role === 'admin') return true;
+  if (role !== 'manager' && role !== 'moderator') return false;
+  const effective = getEffectivePermissions(role, session?.user?.adminPermissions);
+  return requiredUrls.some((url) => effective.includes(url));
+}
