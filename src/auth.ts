@@ -145,11 +145,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
 
       // 2. Add DB-specific logic & refresh role/permissions if user was promoted/approved or permissions changed
       const currentUserId = user?.id || (token?.id as string | undefined);
+      const isStaffToken = token?.role === 'manager' || token?.role === 'moderator';
+      const staffNeedsSync =
+        isStaffToken &&
+        (!token.permissionsSyncedAt || Date.now() - Number(token.permissionsSyncedAt) > 60_000);
       const shouldSyncWithDb =
         !!user ||
         token?.role === 'user' ||
-        token?.role === 'manager' ||
-        token?.role === 'moderator' ||
+        staffNeedsSync ||
         (token?.role === 'reseller' && !token?.resellerId) ||
         trigger === 'update';
 
@@ -169,8 +172,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
                 token.adminPermissions = Array.isArray(dbUser.adminPermissions)
                   ? dbUser.adminPermissions
                   : undefined;
+                token.permissionsSyncedAt = Date.now();
               } else {
                 delete token.adminPermissions;
+                delete token.permissionsSyncedAt;
               }
               if (dbUser.phone) token.phone = dbUser.phone;
               if (dbUser.image) token.image = dbUser.image || user?.image || token.picture;

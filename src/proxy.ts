@@ -317,7 +317,10 @@ const authProxy = auth(async (req) => {
     }
     if (role === "manager" || role === "moderator") {
       const adminPermissions = (req.auth?.user as any)?.adminPermissions as string[] | undefined;
-      return NextResponse.redirect(getSafeRedirectUrl(req, getFirstAllowedAdminRoute(role, adminPermissions)));
+      const target = getFirstAllowedAdminRoute(role, adminPermissions);
+      if (target !== "/dashboard") {
+        return NextResponse.redirect(getSafeRedirectUrl(req, target));
+      }
     }
     if (role === "reseller") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/reseller/dashboard"));

@@ -222,6 +222,12 @@ export async function POST(req: NextRequest) {
     const sanitizedPermissions = isStaffRole && Array.isArray(adminPermissions)
       ? sanitizeAdminPermissions(adminPermissions)
       : undefined;
+    if (isStaffRole && Array.isArray(adminPermissions) && sanitizedPermissions && sanitizedPermissions.length === 0) {
+      return NextResponse.json(
+        { message: 'Please select at least one menu permission for Manager/Moderator' },
+        { status: 400 }
+      );
+    }
     const roleLabels: Record<string, string> = {
       admin: 'Admin',
       manager: 'Manager',
