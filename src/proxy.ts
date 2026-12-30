@@ -1,6 +1,7 @@
 import NextAuth from "next-auth"
 import authConfig from "./auth.config"
 import { NextRequest, NextResponse } from "next/server"
+import { hasAdminRouteAccess, getFirstAllowedAdminRoute } from "./lib/admin-permissions"
 
 const { auth } = NextAuth(authConfig);
 
@@ -235,8 +236,12 @@ const authProxy = auth(async (req) => {
     if (role === "store_manager") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/orders"));
     }
-    if (role === "admin" || role === "super_admin" || role === "manager" || role === "moderator") {
+    if (role === "admin" || role === "super_admin") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/dashboard"));
+    }
+    if (role === "manager" || role === "moderator") {
+      const adminPermissions = (req.auth?.user as any)?.adminPermissions as string[] | undefined;
+      return NextResponse.redirect(getSafeRedirectUrl(req, getFirstAllowedAdminRoute(role, adminPermissions)));
     }
     if (role === "reseller") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/reseller/dashboard"));
@@ -266,37 +271,22 @@ const authProxy = auth(async (req) => {
     }
 
     if (role === "manager" || role === "moderator") {
-      const allowedPaths = [
-        "/admin/dashboard",
-        "/admin/products",
-        "/admin/categories",
-        "/admin/brands",
-        "/admin/combos",
-        "/admin/upcoming-expiry",
-        "/admin/low-stock",
-        "/admin/orders",
-        "/admin/courier-hub",
-        "/admin/offers",
-        "/admin/chalans",
-        "/admin/bills",
-        "/admin/abandoned-carts",
-        "/admin/cms",
-        "/admin/landing-pages",
-        "/admin/catalog",
-        "/admin/blogs",
-        "/admin/fraud-checker"
-      ];
-      const isPathAllowed = allowedPaths.some(path =>
-        nextUrl.pathname === path || nextUrl.pathname.startsWith(path + "/")
-      );
+      const adminPermissions = (req.auth?.user as any)?.adminPermissions as string[] | undefined;
+      const isPathAllowed = hasAdminRouteAccess(role, adminPermissions, nextUrl.pathname, nextUrl.searchParams);
       if (!isPathAllowed) {
-        return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/dashboard"));
+        const fallback = getFirstAllowedAdminRoute(role, adminPermissions);
+        const fallbackPath = fallback.split("?")[0];
+        if (nextUrl.pathname !== fallbackPath) {
+          return NextResponse.redirect(getSafeRedirectUrl(req, fallback));
+        }
       }
     }
 
-    // All System Settings pages are strictly super_admin only
+    // /admin/system-design is strictly super_admin only; other System Settings routes are allowed for manager/moderator only if explicitly granted in adminPermissions
+    if (nextUrl.pathname.startsWith("/admin/system-design") && role !== "super_admin") {
+      return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/dashboard"));
+    }
     const superAdminOnlyPaths = [
-      "/admin/system-design",
       "/admin/activity-logs",
       "/admin/coupons",
       "/admin/settings",
@@ -308,7 +298,9 @@ const authProxy = auth(async (req) => {
       superAdminOnlyPaths.some(
         (p) => nextUrl.pathname === p || nextUrl.pathname.startsWith(p + "/")
       ) &&
-      role !== "super_admin"
+      role !== "super_admin" &&
+      role !== "manager" &&
+      role !== "moderator"
     ) {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/dashboard"));
     }
@@ -320,8 +312,12 @@ const authProxy = auth(async (req) => {
     if (role === "store_manager") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/orders"));
     }
-    if (role === "admin" || role === "super_admin" || role === "manager" || role === "moderator") {
+    if (role === "admin" || role === "super_admin") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/admin/dashboard"));
+    }
+    if (role === "manager" || role === "moderator") {
+      const adminPermissions = (req.auth?.user as any)?.adminPermissions as string[] | undefined;
+      return NextResponse.redirect(getSafeRedirectUrl(req, getFirstAllowedAdminRoute(role, adminPermissions)));
     }
     if (role === "reseller") {
       return NextResponse.redirect(getSafeRedirectUrl(req, "/reseller/dashboard"));
