@@ -35,11 +35,7 @@ export function ScrollToTop() {
     });
   };
 
-  const isAiBotActive = Boolean(
-    settings?.aiConfig?.enabled ||
-    geminiApiKey?.trim() ||
-    openRouterApiKey?.trim()
-  );
+  const isAiBotActive = Boolean(settings?.aiConfig?.enabled === true);
   const isLiveChatActive = Boolean(
     settings?.messagingConfig?.enabled && settings?.messagingConfig?.websiteLiveChat
   );

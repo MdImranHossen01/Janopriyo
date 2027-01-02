@@ -519,11 +519,39 @@ export default function SuperConfigPage() {
         </Card>
 
         {/* 3. AI Intelligence */}
-        <Card className="lg:col-span-3 border-2 border-purple-500/20 shadow-none overflow-hidden rounded-3xl">
-           <CardHeader className="bg-purple-500/5 border-b">
+        <Card className="lg:col-span-3 border-2 border-primary/20 shadow-none overflow-hidden rounded-3xl">
+           <CardHeader className="bg-primary/5 border-b flex flex-row flex-wrap items-center justify-between gap-3">
               <CardTitle className="flex items-center gap-2">
-                 <Settings2 className="h-5 w-5 text-purple-600" /> AI Bot Configuration
+                 <Settings2 className="h-5 w-5 text-primary" /> AI Bot Configuration
               </CardTitle>
+              <label className="inline-flex items-center gap-2.5 cursor-pointer select-none rounded-full border border-border bg-background px-3.5 py-1.5">
+                <span className="text-xs font-bold text-foreground">
+                  AI Chatbot: {settings?.aiConfig?.enabled === true ? 'ON' : 'OFF'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={settings?.aiConfig?.enabled === true}
+                  onClick={() =>
+                    setSettings({
+                      ...settings,
+                      aiConfig: {
+                        ...(settings?.aiConfig || {}),
+                        enabled: !(settings?.aiConfig?.enabled === true),
+                      },
+                    })
+                  }
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    settings?.aiConfig?.enabled === true ? 'bg-primary' : 'bg-muted'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-background shadow transition-transform ${
+                      settings?.aiConfig?.enabled === true ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </label>
            </CardHeader>
            <CardContent className="p-6 space-y-6">
                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

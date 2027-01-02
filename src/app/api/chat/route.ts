@@ -20,6 +20,9 @@ export async function POST(req: NextRequest) {
       .select('aiConfig deliveryChargeInsideDhaka deliveryChargeOutsideDhaka')
       .lean();
     const aiConfig = settings?.aiConfig || {};
+    if (aiConfig.enabled !== true) {
+      return NextResponse.json({ error: 'AI Chatbot is currently turned off.' }, { status: 403 });
+    }
 
     const apiKey = aiConfig.geminiApiKey?.trim() || '';
     const openRouterApiKey = aiConfig.openRouterApiKey?.trim() || '';

@@ -412,11 +412,19 @@ export async function generateAiAutoReply(
   recentHistory: { sender: string; text: string }[] = []
 ): Promise<string | null> {
   try {
+    const { checkAiCreditLimit, recordAiUsage } = await import('@/lib/ai-usage-tracker');
+    const creditStatus = await checkAiCreditLimit();
+    if (!creditStatus.allowed) return null;
+
     const geminiKey =
       safeDecrypt(settings?.aiConfig?.geminiApiKey)?.trim() ||
       process.env.GEMINI_API_KEY ||
       '';
-    if (!geminiKey) return null;
+    const openRouterKey =
+      safeDecrypt(settings?.aiConfig?.openRouterApiKey)?.trim() ||
+      process.env.OPENROUTER_API_KEY ||
+      '';
+    if (!geminiKey && !openRouterKey) return null;
 
     // Fetch up to 8 relevant in-stock products using keyword match or latest
     const keywords = incomingText
@@ -478,15 +486,60 @@ ${historyText}
 Customer: ${incomingText}
 Assistant:`;
 
-    const { GoogleGenAI } = await import('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: geminiKey });
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: prompt,
-    });
+    if (openRouterKey) {
+      const models = [
+        'google/gemini-2.5-flash-lite',
+        'google/gemini-3.1-flash-lite',
+        'google/gemini-3.5-flash-lite',
+        'google/gemini-2.5-flash',
+      ];
+      for (const model of models) {
+        try {
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${openRouterKey}`,
+              'Content-Type': 'application/json',
+              'HTTP-Referer': rootUrl || 'https://www.jiapixel.com',
+              'X-Title': `${storeName} AI Inbox`,
+            },
+            body: JSON.stringify({
+              model,
+              messages: [{ role: 'user', content: prompt }],
+              max_tokens: 600,
+              usage: { include: true },
+            }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const txt = data?.choices?.[0]?.message?.content?.trim();
+            if (txt) {
+              await recordAiUsage({
+                promptTokens: data.usage?.prompt_tokens,
+                completionTokens: data.usage?.completion_tokens,
+                totalTokens: data.usage?.total_tokens,
+                costUsd: typeof data.usage?.cost === 'number' ? data.usage.cost : undefined,
+              });
+              return txt;
+            }
+          }
+        } catch {}
+      }
+    }
 
-    const reply = response?.text?.trim();
-    return reply || null;
+    if (geminiKey) {
+      const { GoogleGenAI } = await import('@google/genai');
+      const ai = new GoogleGenAI({ apiKey: geminiKey });
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+      });
+
+      const reply = response?.text?.trim();
+      if (reply) return reply;
+    }
+
+    return null;
   } catch (err) {
     console.error('[AI Auto-Reply Error]', err);
     return null;
