@@ -27,6 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { UnifiedMessagingConfigCard } from '@/components/admin/UnifiedMessagingConfigCard';
 import { GoogleAuthConfigCard } from '@/components/admin/GoogleAuthConfigCard';
+import { AiUsageCard } from '@/components/admin/AiUsageCard';
 import { AUTH_PAGE_VERSIONS } from '@/components/templates/auth/AuthRegistry';
 import { Label } from '@/components/ui/label';
 import {
@@ -539,6 +540,9 @@ export default function SuperConfigPage() {
                </div>
            </CardContent>
         </Card>
+
+        {/* Live AI Usage & Credit Limits (Super Admin Only) */}
+        <AiUsageCard className="lg:col-span-3" />
 
 
 
